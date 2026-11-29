@@ -79,7 +79,7 @@
       "template": "system-panels",
       "layout": "split-workspace",
       "golden": "P0020/system",
-      "notes": "Design Template standby surface — empty state after locking Directory integration in Apps."
+      "notes": "Design Template standby surface — empty state after locking Directory integration in App."
     }
   ],
   "commands": {
@@ -199,16 +199,16 @@
   "release": {
     "version": "3.1.312",
     "latestPublished": {
-      "tag": "v3.1.310",
-      "url": "https://github.com/tuanhoangfx/Desk-Console/releases/tag/v3.1.310",
-      "publishedAt": "2026-11-28T11:37:43Z",
+      "tag": "v3.1.312",
+      "url": "https://github.com/tuanhoangfx/Desk-Console/releases/tag/v3.1.312",
+      "publishedAt": "2026-11-29T02:58:01Z",
       "asset": {
-        "name": "Desk-Console-Setup-3.1.310.exe",
-        "downloadUrl": "https://github.com/tuanhoangfx/Desk-Console/releases/download/v3.1.310/Desk-Console-Setup-3.1.310.exe",
-        "size": 113678181,
-        "sha256": "b6181c9cc556abbcea15f50c85fdaf2a4007e3516135cf472ddd9cda4f0a6638",
-        "sha512": "a5cmE6tOGK57UhxhIcSjtXu8KHaa5RCkPKfLGCRkywas6/tTB8BLYqlJWM0vrf65Go5V+w1Gtosk1dWD6dtZmg==",
-        "feedUrl": "https://github.com/tuanhoangfx/Desk-Console/releases/download/v3.1.310/latest.yml"
+        "name": "Desk-Console-Setup-3.1.312.exe",
+        "downloadUrl": "https://github.com/tuanhoangfx/Desk-Console/releases/download/v3.1.312/Desk-Console-Setup-3.1.312.exe",
+        "size": 113682774,
+        "sha256": "15bce8844231048f15a5760c4f1c89d1d32e9796dcdcf081eba82b98bc5609ae",
+        "sha512": "vcLDXTFgfdO6LtPFgJz/nwG9lIi6gityxa26jhMOXcDN/l4ICZHdtlsgCvQK5XiVN5eMn8OG8stGRUDAHllHjw==",
+        "feedUrl": "https://github.com/tuanhoangfx/Desk-Console/releases/download/v3.1.312/latest.yml"
       }
     }
   },
@@ -218,7 +218,7 @@
     "snapshot": "node scripts/snapshot-known-good.mjs",
     "restore": "git checkout v0.1.8-stable"
   },
-  "manifestUpdatedAt": "2026-11-29T02:51:36.956Z",
+  "manifestUpdatedAt": "2026-11-29T03:00:07.739Z",
   "ship": {
     "schemaVersion": 1,
     "fastPath": "Deploy",
@@ -243,7 +243,7 @@
     "syncedAt": "2026-10-28T17:14:22.333Z"
   },
   "versions": {
-    "latestPublished": "3.1.310",
+    "latestPublished": "3.1.312",
     "current": "3.1.312"
   },
   "areas": {
