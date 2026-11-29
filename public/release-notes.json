@@ -1,6 +1,36 @@
 {
-  "generatedAt": "2026-11-28T11:39:52.878Z",
+  "generatedAt": "2026-11-29T02:52:09.693Z",
   "entries": [
+    {
+      "version": "3.1.312",
+      "date": "2026-11-29",
+      "at": "2026-11-29T09:51:00+07:00",
+      "title": "Use shared applyDesktopLoginItemSafely + windowsHide gate",
+      "bullets": [
+        "Delegate applyLoginItem to applyDesktopLoginItemSafely in desktop-host-kit.cjs and pass verify-desktop-exe-ssot windowsHide gate"
+      ],
+      "kind": "improve",
+      "userTitle": "Use shared apply Desktop Login Item Safely + windows Hide gate",
+      "userSummary": "",
+      "userHighlights": [
+        "Delegate apply Login Item to apply Desktop Login Item Safely in and pass verify-desktop-exe-ssot…"
+      ]
+    },
+    {
+      "version": "3.1.311",
+      "date": "2026-11-28",
+      "at": "2026-11-28T18:53:00+07:00",
+      "title": "Guard applyLoginItem on Dev/unpacked + NUL self-heal kit",
+      "bullets": [
+        "Prevent dist-desktop/win-unpacked from overwriting HKCU Run Prod path and sync healCorruptTreeFilesSync/healCorruptUnpackedFilesSync in desktop-host-kit"
+      ],
+      "kind": "improve",
+      "userTitle": "Guard apply Login Item on Dev unpacked + NUL self-heal kit",
+      "userSummary": "",
+      "userHighlights": [
+        "Prevent dist-desktop win-unpacked from overwriting HKCU Run Prod path and sync heal Corrupt Tree…"
+      ]
+    },
     {
       "version": "3.1.310",
       "date": "2026-11-28",
@@ -149,36 +179,6 @@
       "userSummary": "",
       "userHighlights": [
         "Add offload Zalo Data If Due to Daemon-Zalo-Fleet-Sync, upgrade clean Zalo Data Cache cross-user…"
-      ]
-    },
-    {
-      "version": "3.1.300",
-      "date": "2026-11-28",
-      "at": "2026-11-28T05:22:00+07:00",
-      "title": "Ensure full-height layout on P0001 Directory tabs",
-      "bullets": [
-        "Set flex: 1 0 auto and min-height: 100% on non-system active desk-tab-panel so Drive Sync/Jobs/Cron/Apps pass desk-core 32/32"
-      ],
-      "kind": "improve",
-      "userTitle": "Ensure full-height layout on P0001 Directory tabs",
-      "userSummary": "",
-      "userHighlights": [
-        "Set flex: 1 0 auto and min-height: 100% on non-system active desk-tab-panel so Drive Sync Jobs Cr…"
-      ]
-    },
-    {
-      "version": "3.1.299",
-      "date": "2026-11-28",
-      "at": "2026-11-28T05:20:00+07:00",
-      "title": "Auto 24h Remote Zalo Probe & Decluttered UI",
-      "bullets": [
-        "Hydrate savedCredCache in standalone Zalo helpers, auto-probe secondary ZaloData stats every 24h inside Daemon-Zalo-Fleet-Sync, and remove redundant manual Scan button from AppVersionDetailModal"
-      ],
-      "kind": "improve",
-      "userTitle": "Auto 24h Remote Zalo Probe & Decluttered UI",
-      "userSummary": "",
-      "userHighlights": [
-        "Hydrate saved Cred Cache in standalone Zalo helpers, auto-probe secondary Zalo Data stats every 2…"
       ]
     }
   ]

@@ -14,7 +14,7 @@
  * 5. Preload `HubDesktopUpdateBridge` factory (`createPreloadUpdateBridge`).
  */
 
-const { spawn } = require("node:child_process");
+const { spawn, spawnSync } = require("node:child_process");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const http = require("node:http");
@@ -1062,7 +1062,7 @@ function scheduleStagedAsarSwapOnQuit(opts = {}) {
   }
 }
 
-const UNPACKED_HEAL_EXTENSIONS = new Set([".js", ".cjs", ".mjs", ".json", ".html", ".css"]);
+const UNPACKED_HEAL_EXTENSIONS = new Set([".js", ".cjs", ".mjs", ".py", ".json", ".html", ".css"]);
 
 /**
  * Return true if a text/code file looks empty or contains NUL bytes (typical NTFS Kernel-Power 41 corruption)
@@ -1126,39 +1126,36 @@ function atomicRestoreFileSync(srcPath, destPath) {
 }
 
 /**
- * Scan `<resourcesDir>/app.asar.unpacked` for NUL-filled / 0-byte / corrupt JSON files (from unclean shutdowns)
- * and atomically restore them from valid copies in `<resourcesDir>/hot-patch`, optional `fallbackRoots`, or `app.asar`.
+ * Generic tree healer for NUL-filled / 0-byte / corrupt JSON files (JS/CJS/MJS/Python/HTML/CSS/JSON).
+ * Shared by Electron `app.asar.unpacked` startup guard and P0006 Python worker sidecar pre-boot guard.
  */
-function healCorruptUnpackedFilesSync(opts = {}) {
-  const resourcesDir = opts.resourcesDir || (typeof process.resourcesPath === "string" ? process.resourcesPath : "");
-  if (!resourcesDir) {
+function healCorruptTreeFilesSync(opts = {}) {
+  const targetDir = opts.targetDir ? String(opts.targetDir) : "";
+  if (!targetDir || !fs.existsSync(targetDir)) {
     return { ok: true, skipped: true, scanned: 0, repaired: [], failed: [] };
   }
-  const unpackedDir = opts.unpackedDir || path.join(resourcesDir, "app.asar.unpacked");
-  if (!fs.existsSync(unpackedDir)) {
-    return { ok: true, skipped: true, scanned: 0, repaired: [], failed: [] };
-  }
-
-  const hotDir =
-    opts.hotPatchDir ||
-    (isHotPatchFreshForResources(resourcesDir) ? path.join(resourcesDir, "hot-patch") : "");
-  const fallbackRoots = Array.isArray(opts.fallbackRoots) ? opts.fallbackRoots.filter(Boolean) : [];
-  const asarDir = opts.useAppAsarFallback === false ? "" : path.join(resourcesDir, "app.asar");
-  const candidateRoots = [hotDir, ...fallbackRoots, asarDir]
+  const candidateRoots = (Array.isArray(opts.candidateRoots) ? opts.candidateRoots : [])
     .filter(Boolean)
     .filter((dir) => {
       try {
-        return fs.existsSync(dir);
+        return path.resolve(dir) !== path.resolve(targetDir) && fs.existsSync(dir);
       } catch {
         return false;
       }
     });
+  const excludeDirs = new Set(Array.isArray(opts.excludeDirs) ? opts.excludeDirs : [".bin", ".git"]);
+  const allowedExts =
+    opts.extensions instanceof Set
+      ? opts.extensions
+      : Array.isArray(opts.extensions)
+        ? new Set(opts.extensions.map((e) => String(e).toLowerCase()))
+        : UNPACKED_HEAL_EXTENSIONS;
 
   const maxScanFiles = Number.isFinite(Number(opts.maxScanFiles)) ? Number(opts.maxScanFiles) : 6000;
   let scanned = 0;
   const repaired = [];
   const failed = [];
-  const stack = [unpackedDir];
+  const stack = [targetDir];
 
   while (stack.length > 0 && scanned < maxScanFiles) {
     const curDir = stack.pop();
@@ -1173,17 +1170,17 @@ function healCorruptUnpackedFilesSync(opts = {}) {
       const fullPath = path.join(curDir, entry.name);
       if (entry.isSymbolicLink()) continue;
       if (entry.isDirectory()) {
-        if (entry.name === ".bin" || entry.name === ".git") continue;
+        if (excludeDirs.has(entry.name)) continue;
         stack.push(fullPath);
         continue;
       }
       if (!entry.isFile()) continue;
       const ext = path.extname(entry.name).toLowerCase();
-      if (!UNPACKED_HEAL_EXTENSIONS.has(ext)) continue;
+      if (!allowedExts.has(ext)) continue;
       scanned += 1;
       if (!isLikelyCorruptUnpackedCodeFile(fullPath)) continue;
 
-      const rel = path.relative(unpackedDir, fullPath);
+      const rel = path.relative(targetDir, fullPath);
       const resolvedDest = path.resolve(fullPath);
       let restored = false;
       let lastErr = "no valid fallback source found";
@@ -1211,7 +1208,7 @@ function healCorruptUnpackedFilesSync(opts = {}) {
   if (repaired.length > 0) {
     try {
       console.warn(
-        `[desktop-host-kit] healed ${repaired.length} NUL/corrupt unpacked file(s): ${repaired
+        `[desktop-host-kit] healed ${repaired.length} NUL/corrupt file(s) in ${path.basename(targetDir)}: ${repaired
           .map((r) => `${r.file}<-${r.source}`)
           .join(", ")}`,
       );
@@ -1227,6 +1224,33 @@ function healCorruptUnpackedFilesSync(opts = {}) {
     repaired,
     failed,
   };
+}
+
+/**
+ * Scan `<resourcesDir>/app.asar.unpacked` for NUL-filled / 0-byte / corrupt JSON files (from unclean shutdowns)
+ * and atomically restore them from valid copies in `<resourcesDir>/hot-patch`, optional `fallbackRoots`, or `app.asar`.
+ */
+function healCorruptUnpackedFilesSync(opts = {}) {
+  const resourcesDir = opts.resourcesDir || (typeof process.resourcesPath === "string" ? process.resourcesPath : "");
+  if (!resourcesDir) {
+    return { ok: true, skipped: true, scanned: 0, repaired: [], failed: [] };
+  }
+  const unpackedDir = opts.unpackedDir || path.join(resourcesDir, "app.asar.unpacked");
+  if (!fs.existsSync(unpackedDir)) {
+    return { ok: true, skipped: true, scanned: 0, repaired: [], failed: [] };
+  }
+
+  const hotDir =
+    opts.hotPatchDir ||
+    (isHotPatchFreshForResources(resourcesDir) ? path.join(resourcesDir, "hot-patch") : "");
+  const fallbackRoots = Array.isArray(opts.fallbackRoots) ? opts.fallbackRoots.filter(Boolean) : [];
+  const asarDir = opts.useAppAsarFallback === false ? "" : path.join(resourcesDir, "app.asar");
+  return healCorruptTreeFilesSync({
+    targetDir: unpackedDir,
+    candidateRoots: [hotDir, ...fallbackRoots, asarDir],
+    excludeDirs: [".bin", ".git"],
+    maxScanFiles: opts.maxScanFiles,
+  });
 }
 
 function bindStagedAsarSwapOnWillQuit(app, opts = {}) {
@@ -1648,6 +1672,46 @@ function registerDesktopChildProcessCrashRecovery(app, opts = {}) {
   return true;
 }
 
+function applyDesktopLoginItemSafely(app, opts = {}) {
+  const {
+    openAtLogin = false,
+    args = openAtLogin ? ["--hidden"] : [],
+    isDevIsolated = false,
+    isDevLane = false,
+    execPath = process.execPath || "",
+    cleanupStaleElectronRunEntry = true,
+  } = opts;
+  const isUnpackedBuild = /[\\/]dist-desktop[\\/]win-unpacked[\\/]/i.test(String(execPath || ""));
+  if (
+    !app ||
+    typeof app.setLoginItemSettings !== "function" ||
+    process.env.VITE_DEV_SERVER_URL ||
+    !app.isPackaged ||
+    isDevIsolated ||
+    isDevLane ||
+    isUnpackedBuild
+  ) {
+    return { openAtLogin: Boolean(openAtLogin), applied: false };
+  }
+  if (cleanupStaleElectronRunEntry && process.platform === "win32") {
+    try {
+      spawnSync(
+        "reg",
+        ["delete", "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run", "/v", "electron.app.Electron", "/f"],
+        { windowsHide: true, stdio: "ignore" },
+      );
+    } catch {
+      /* ignore */
+    }
+  }
+  app.setLoginItemSettings({
+    openAtLogin: Boolean(openAtLogin),
+    path: execPath,
+    args: Array.isArray(args) ? args : openAtLogin ? ["--hidden"] : [],
+  });
+  return { openAtLogin: Boolean(openAtLogin), applied: true };
+}
+
 module.exports = {
   compareSemver,
   parseLatestYml,
@@ -1657,6 +1721,7 @@ module.exports = {
   promoteStagedHotPatchDist,
   buildPackagedHostNodeEnv,
   isLikelyCorruptUnpackedCodeFile,
+  healCorruptTreeFilesSync,
   healCorruptUnpackedFilesSync,
   scheduleStagedAsarSwapOnQuit,
   bindStagedAsarSwapOnWillQuit,
@@ -1664,4 +1729,5 @@ module.exports = {
   createDesktopHotReloadControlBridge,
   createDesktopUpdaterIpcController,
   createPreloadUpdateBridge,
+  applyDesktopLoginItemSafely,
 };

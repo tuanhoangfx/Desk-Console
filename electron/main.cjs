@@ -14,6 +14,7 @@ const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { applyDeskDevPaths } = require("./lib/user-data-boot.cjs");
 const {
+  applyDesktopLoginItemSafely,
   bindStagedAsarSwapOnWillQuit,
   buildPackagedHostNodeEnv,
   createDesktopHotReloadControlBridge,
@@ -730,17 +731,10 @@ function wantsHiddenStart() {
 }
 
 function applyLoginItem(enabled) {
-  if (process.env.VITE_DEV_SERVER_URL) return { openAtLogin: Boolean(enabled), applied: false };
-  spawnSync("reg", ["delete", "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run", "/v", "electron.app.Electron", "/f"], {
-    windowsHide: true,
-    stdio: "ignore",
-  });
-  app.setLoginItemSettings({
+  return applyDesktopLoginItemSafely(app, {
     openAtLogin: Boolean(enabled),
-    path: process.execPath,
-    args: enabled ? ["--hidden"] : [],
+    isDevIsolated,
   });
-  return { openAtLogin: Boolean(enabled), applied: true };
 }
 
 /**

@@ -1,5 +1,37 @@
 # Changelog
 
+## 2026-11-29 - Use shared applyDesktopLoginItemSafely + windowsHide gate
+
+- Version: `3.1.312`
+- Timestamp: 2026-11-29 09:51 (UTC+7)
+- Type: Patch
+- Status: Committed
+
+### Changes
+
+- Delegate applyLoginItem to applyDesktopLoginItemSafely in desktop-host-kit.cjs and pass verify-desktop-exe-ssot windowsHide gate
+
+### Verification
+
+- desk-host.test.mjs (78/78), tsc --noEmit, verify-desktop-exe-ssot
+
+---
+## 2026-11-28 - Guard applyLoginItem on Dev/unpacked + NUL self-heal kit
+
+- Version: `3.1.311`
+- Timestamp: 2026-11-28 18:53 (UTC+7)
+- Type: Patch
+- Status: Verified
+
+### Changes
+
+- Prevent dist-desktop/win-unpacked from overwriting HKCU Run Prod path and sync healCorruptTreeFilesSync/healCorruptUnpackedFilesSync in desktop-host-kit
+
+### Verification
+
+- desk-host.test.mjs (78/78), tsc --noEmit, desktop-hot-patch.test.mjs
+
+---
 ## 2026-11-28 - Default /api/clips to lightweight summary + compact brand-icons
 
 - Version: `3.1.310`
