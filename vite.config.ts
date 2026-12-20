@@ -16,9 +16,17 @@ function resolveToolPkg(specifier: string): string {
   return toolRequire.resolve(specifier);
 }
 
-const deskApiPort =
+const { resolveActiveWorkerPort } = toolRequire(path.resolve(toolRoot, "../scripts/lib/dev-worker-freshness.cjs"));
+
+const deskApiPort = String(
   process.env.DESK_API_PORT ||
-  (process.env.DESK_DEV_ISOLATED === "1" ? "6011" : "6010");
+    (process.env.DESK_DEV_ISOLATED === "1"
+      ? "6011"
+      : resolveActiveWorkerPort({
+          stateFile: path.join(toolRoot, ".dev-host-worker.state.json"),
+          defaultPort: 6010,
+        })),
+);
 
 /** serve: `base: '/'` so hard-refresh on `/clips` resolves assets. build: `./` for Electron file://. */
 export default defineConfig(({ command }) => ({

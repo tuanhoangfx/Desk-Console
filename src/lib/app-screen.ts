@@ -11,12 +11,12 @@ export type { AppScreen };
 
 export const SCREEN_LABELS: Record<AppScreen, string> = {
   dashboard: "Dashboard",
-  clips: "Clips",
-  jobs: "Jobs",
-  drives: "Drives",
-  runners: "Runners",
+  clips: "Clip",
+  jobs: "Job",
+  drives: "Drive",
+  runners: "Runner",
   cron: "Cron",
-  apps: "Apps",
+  apps: "App",
   system: "System",
 };
 

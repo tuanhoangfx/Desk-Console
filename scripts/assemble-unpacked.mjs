@@ -12,9 +12,11 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { killProcessesInFolderNative } from "../../scripts/lib/win-native-proc-net.mjs";
 import winShellEnv from "../../scripts/lib/win-shell-env.cjs";
+import asarSyncGuard from "../../scripts/lib/electron-asar-sync-guard.cjs";
 import { stagePackagedOAuthClient } from "./lib/stage-oauth-client.mjs";
 
 const { spawnInteractiveDesktopProcess } = winShellEnv;
+const { copyDistWithIntegrityRetry } = asarSyncGuard;
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 stagePackagedOAuthClient(root);
@@ -92,6 +94,16 @@ for (const rel of ["electron", "host", "dist", "package.json"]) {
     process.exit(1);
   }
   const dst = path.join(appDir, rel === "package.json" ? "package.json" : rel);
+  if (rel === "dist") {
+    copyDistWithIntegrityRetry({
+      srcDistDir: src,
+      destDistDir: dst,
+      rmDirFn: (d) => rmSyncWithRetry(d, { recursive: true, force: true }),
+      copyDirFn: (s, d) => fs.cpSync(s, d, { recursive: true }),
+      label: "[assemble]",
+    });
+    continue;
+  }
   if (rel !== "package.json") {
     rmSyncWithRetry(dst, { recursive: true, force: true });
   }

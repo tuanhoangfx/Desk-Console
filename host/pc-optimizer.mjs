@@ -913,10 +913,10 @@ function isUserProtectedHeadedProfileCode(code) {
 function isProtectedOrSmokeProfileCode(code) {
   const num = extractFourDigitProfileNum(code);
   if (!Number.isFinite(num)) return false;
-  // Customer profiles (8000-8999) and user profiles (0001-0021, 0059, 0069) are strictly protected.
+  // Customer profiles (8000-8999) and user profiles (0001-0021, 0059, 0069, 0120, 4220) are strictly protected.
   // Dedicated Agent Smoke Pool (9990-9999) is handled by the smoke tab cleaner.
   if (num >= 1 && num <= 21) return true;
-  if (num === 59 || num === 69) return true;
+  if (num === 59 || num === 69 || num === 120 || num === 4220) return true;
   if (num >= 8000 && num <= 8999) return true;
   if (num >= 9990 && num <= 9999) return true;
   return false;
@@ -971,8 +971,9 @@ export async function inspectSmokePoolBrowsers() {
       }
       const serverAnchorMs = Number(r.lastActivityAt || r.launchedAt || 0);
       const serverIdleMs = serverAnchorMs > 0 ? Math.max(0, now - serverAnchorMs) : 0;
-      // Standing Order: NEVER auto-close any User Headed session (`headless !== true`).
+      // Standing Order: NEVER auto-close any User Headed session (`headless !== true`) or active support-chat/locked session.
       if (r.headless !== true) continue;
+      if (r.supportChatProtected === true || r.locked === true) continue;
       if (isProtectedOrSmokeProfileCode(code)) continue;
       activeHeadlessIds.add(id);
       if (!headlessFarmSeenAt.has(id)) {
@@ -1319,6 +1320,41 @@ async function closeHeadlessFarmViaCdp(debugPort) {
   }
 }
 
+export function isActiveStealthEphemeralHostProcess({ pid, dirLower, portNum, nowMs = Date.now() } = {}) {
+  if (!DEV_ROOT) return false;
+  const statePath = path.join(DEV_ROOT, ".cursor", "state", "stealth-ephemeral-host.json");
+  const leasePath = path.join(DEV_ROOT, ".cursor", "state", "stealth-ephemeral-host.lease");
+  try {
+    if (!fs.existsSync(statePath)) return false;
+    const state = JSON.parse(fs.readFileSync(statePath, "utf8") || "{}");
+    const matchesTarget =
+      (pid > 0 && Number(state.chromePid) === pid) ||
+      (portNum > 0 && Number(state.debugPort) === portNum) ||
+      (Boolean(dirLower) && dirLower.includes("stealth-ephemeral-host"));
+    if (!matchesTarget) return false;
+    const daemonPid = Number(state.pid || 0);
+    if (!Number.isInteger(daemonPid) || daemonPid <= 0) return false;
+    let daemonAlive = false;
+    try {
+      process.kill(daemonPid, 0);
+      daemonAlive = true;
+    } catch (e) {
+      daemonAlive = e?.code === "EPERM";
+    }
+    if (!daemonAlive) return false;
+    const maxIdleMs = Math.max(60_000, Math.min(Number(state.idleTtlMs) || 30 * 60_000, 35 * 60_000));
+    if (fs.existsSync(leasePath)) {
+      const st = fs.statSync(leasePath);
+      const rawMs = Number(String(fs.readFileSync(leasePath, "utf8") || "").trim());
+      const lastLeaseMs = Math.max(st.mtimeMs || 0, Number.isFinite(rawMs) ? rawMs : 0);
+      if (lastLeaseMs > 0 && nowMs - lastLeaseMs > maxIdleMs) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function cleanSmokePoolBrowsers({ maxHeadlessIdleMs = 0, maxHeadlessConcurrent = 0 } = {}) {
   const smoke = await inspectSmokePoolBrowsers();
   let closedTabs = 0;
@@ -1359,10 +1395,8 @@ export async function cleanSmokePoolBrowsers({ maxHeadlessIdleMs = 0, maxHeadles
     const farm = farmList[i];
     const normCode = String(farm.code || "").trim().padStart(4, "0");
     if (isProtectedOrSmokeProfileCode(farm.code)) continue;
-    if (priorityLockCodes.has(normCode) && farm.ageMs < 10 * 60_000) continue;
+    if (priorityLockCodes.has(normCode) || activeLockCodes.has(normCode)) continue;
     const overCap = maxHeadlessConcurrent > 0 && farmList.length - closedHeadlessProfiles > maxHeadlessConcurrent;
-    const isStaleLocked = activeLockCodes.has(normCode) && farm.ageMs < Math.max(maxHeadlessIdleMs, 3 * 60_000);
-    if (isStaleLocked) continue;
     if (farm.ageMs < maxHeadlessIdleMs && !overCap) continue;
     const cdpClosed = await closeHeadlessFarmViaCdp(farm.debugPort);
     let apiClosed = false;
@@ -1370,7 +1404,7 @@ export async function cleanSmokePoolBrowsers({ maxHeadlessIdleMs = 0, maxHeadles
       const c = await fetch(`http://127.0.0.1:6003/api/profiles/${encodeURIComponent(farm.id)}/close`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ force: true, forcePriority: true, agentOnly: true }),
+        body: JSON.stringify({ force: true, forcePriority: false, agentOnly: true }),
         signal: AbortSignal.timeout(2500),
       });
       apiClosed = Boolean(c.ok);
@@ -1415,7 +1449,8 @@ export async function cleanSmokePoolBrowsers({ maxHeadlessIdleMs = 0, maxHeadles
         const isTrackedByP0003 =
           (dirLower && trackedSet.has(dirLower)) ||
           (portNum > 0 && trackedPortSet.has(portNum)) ||
-          (dirLower && trackedIdList.some((tid) => tid && dirLower.includes(tid)));
+          (dirLower && trackedIdList.some((tid) => tid && dirLower.includes(tid))) ||
+          isActiveStealthEphemeralHostProcess({ pid: p.pid, dirLower, portNum });
         if (!isTrackedByP0003) {
           const procAgeMs = getProcessAgeMsNative(api, p.pid);
           if (procAgeMs > 3 * 60_000) {
@@ -1971,15 +2006,25 @@ export function autoHealSystemHandleLeaks(existingScan = null) {
     }
   }
   // Deduplicate wireproxy.exe tunnels: keep at most 1 (newest PID) per country:port slot,
-  // and cap ephemeral non-warm-pool tunnels at max 16 / max age 25m (only exempting active US manifest slots).
-  const activeUsPoolPorts = new Set();
+  // and cap ephemeral non-warm-pool tunnels at max 16 / max age 25m (exempting all pool manifests & active Chrome proxy ports).
+  const activePoolPorts = new Set();
+  let activePoolManifestCount = 0;
   try {
-    const usManifestPath = path.join(DEV_ROOT, "Tool", "scripts", "out", "wireproxy-us-pool.json");
-    if (fs.existsSync(usManifestPath)) {
-      const usState = JSON.parse(fs.readFileSync(usManifestPath, "utf8"));
-      for (const s of Array.isArray(usState?.slots) ? usState.slots : []) {
-        const hp = Number(s?.httpPort || 0);
-        if (hp > 0) activeUsPoolPorts.add(hp);
+    const outDir = path.join(DEV_ROOT, "Tool", "scripts", "out");
+    if (fs.existsSync(outDir)) {
+      for (const entry of fs.readdirSync(outDir)) {
+        if (!/^wireproxy-[a-z0-9-]+-pool\.json$/i.test(entry)) continue;
+        try {
+          const poolState = JSON.parse(fs.readFileSync(path.join(outDir, entry), "utf8"));
+          const slots = Array.isArray(poolState?.slots) ? poolState.slots : [];
+          if (slots.length > 0) activePoolManifestCount += 1;
+          for (const s of slots) {
+            const hp = Number(s?.httpPort || 0);
+            if (hp > 0) activePoolPorts.add(hp);
+          }
+        } catch {
+          /* ignore malformed pool manifest */
+        }
       }
     }
   } catch {
@@ -2018,9 +2063,8 @@ export function autoHealSystemHandleLeaks(existingScan = null) {
       const portMatch = String(survivor.confPath || "").match(/wireproxy-[a-z]{2}-(\d+)\.conf/i);
       const portNum = portMatch ? Number(portMatch[1]) : 0;
       const isWarmPoolSlot =
-        activeUsPoolPorts.size > 0
-          ? activeUsPoolPorts.has(portNum)
-          : portNum >= 51400 && portNum <= 51434;
+        activePoolPorts.has(portNum) ||
+        (activePoolManifestCount === 0 && portNum >= 51400 && portNum <= 51434);
       if (!isWarmPoolSlot) {
         const ageMs = getProcessAgeMsNative(api, survivor.pid);
         ephemeralWireproxyList.push({ ...survivor, portNum, ageMs });
@@ -2028,11 +2072,21 @@ export function autoHealSystemHandleLeaks(existingScan = null) {
     }
   }
   if (ephemeralWireproxyList.length > 0) {
-    ephemeralWireproxyList.sort((a, b) => a.ageMs - b.ageMs); // newest first (smallest ageMs)
+    const browserProxyPorts = new Set();
+    for (const p of scan.processes) {
+      const lowerName = String(p.name || "").toLowerCase();
+      if (lowerName !== "chrome.exe" && lowerName !== "chrome-headless.exe") continue;
+      const cmd = readNativeProcessCmd(api, p.pid);
+      if (!cmd || cmd.includes("--type=")) continue;
+      const pm = cmd.match(/--proxy-server=(?:https?:\/\/|socks[45]?:\/\/)?127\.0\.0\.1:(\d+)/i);
+      if (pm) browserProxyPorts.add(Number(pm[1]));
+    }
+    const unpinnedEphemeral = ephemeralWireproxyList.filter((wp) => !browserProxyPorts.has(wp.portNum));
+    unpinnedEphemeral.sort((a, b) => a.ageMs - b.ageMs); // newest first (smallest ageMs)
     const maxEphemeralTunnels = 16;
     const maxEphemeralAgeMs = 25 * 60_000;
-    for (let idx = 0; idx < ephemeralWireproxyList.length; idx += 1) {
-      const wp = ephemeralWireproxyList[idx];
+    for (let idx = 0; idx < unpinnedEphemeral.length; idx += 1) {
+      const wp = unpinnedEphemeral[idx];
       if (idx >= maxEphemeralTunnels || wp.ageMs > maxEphemeralAgeMs) {
         if (terminatePidNative(api, wp.pid)) {
           for (const chPid of conhostChildrenByParent.get(wp.pid) || []) {
@@ -2141,11 +2195,13 @@ export function measureDwmCpuLoadNative(existingScan = null) {
  */
 export function computeAdaptiveHeadlessCap(existingScan = null) {
   const dwmCpuSecPerSec = measureDwmCpuLoadNative(existingScan);
+  const totalRamGb = Math.round(os.totalmem() / (1024 * 1024 * 1024));
+  const normalCap = totalRamGb >= 96 ? 32 : totalRamGb >= 48 ? 16 : 8;
   if (dwmCpuSecPerSec >= 1.2) {
     return {
       dwmCpuSecPerSec,
-      maxHeadlessConcurrent: 4,
-      maxHeadlessIdleMs: 90_000,
+      maxHeadlessConcurrent: Math.max(6, Math.floor(normalCap / 4)),
+      maxHeadlessIdleMs: 120_000,
       throttled: true,
       mode: "heavy-dwm-throttle",
     };
@@ -2153,16 +2209,16 @@ export function computeAdaptiveHeadlessCap(existingScan = null) {
   if (dwmCpuSecPerSec >= 0.6) {
     return {
       dwmCpuSecPerSec,
-      maxHeadlessConcurrent: 6,
-      maxHeadlessIdleMs: 120_000,
+      maxHeadlessConcurrent: Math.max(10, Math.floor(normalCap / 2)),
+      maxHeadlessIdleMs: 180_000,
       throttled: true,
       mode: "moderate-dwm-throttle",
     };
   }
   return {
     dwmCpuSecPerSec,
-    maxHeadlessConcurrent: 8,
-    maxHeadlessIdleMs: 180_000,
+    maxHeadlessConcurrent: normalCap,
+    maxHeadlessIdleMs: 300_000,
     throttled: false,
     mode: "normal-sweet-spot",
   };
@@ -2172,28 +2228,59 @@ export function computeAdaptiveHeadlessCap(existingScan = null) {
  * Farm Supervisor definitions (`DEFAULT_FARM_JOBS`, telemetry & job spawning) live in
  * `Tool/P0004-Tool-Hub/scripts/lib/farm-supervisor.cjs` so `P0001` stays a pure System/Host Console.
  */
-let farmSupervisorLib;
-try {
-  const farmSupervisorPath = path.join(DEV_ROOT, "Tool", "P0004-Tool-Hub", "scripts", "lib", "farm-supervisor.cjs");
-  farmSupervisorLib = fs.existsSync(farmSupervisorPath) ? require(farmSupervisorPath) : null;
-} catch {
-  farmSupervisorLib = null;
+const farmSupervisorPath = path.join(DEV_ROOT, "Tool", "P0004-Tool-Hub", "scripts", "lib", "farm-supervisor.cjs");
+let farmSupervisorLib = null;
+let farmSupervisorMtimeMs = 0;
+function getFarmSupervisorLib() {
+  try {
+    if (!fs.existsSync(farmSupervisorPath)) return null;
+    const mtimeMs = fs.statSync(farmSupervisorPath).mtimeMs || 0;
+    if (!farmSupervisorLib || mtimeMs > farmSupervisorMtimeMs) {
+      try {
+        const resolved = require.resolve(farmSupervisorPath);
+        if (resolved && require.cache[resolved]) delete require.cache[resolved];
+      } catch {
+        /* ignore cache purge errors */
+      }
+      farmSupervisorLib = require(farmSupervisorPath);
+      farmSupervisorMtimeMs = mtimeMs;
+    }
+    return farmSupervisorLib;
+  } catch {
+    return farmSupervisorLib;
+  }
 }
-const {
-  readActiveAgentLocks = () => [],
-  readFarmJobTelemetry = () => null,
-  readFarmSupervisorConfig: readP0004FarmSupervisorConfig = () => ({ enabled: false, jobs: {} }),
-  writeFarmSupervisorConfig: writeP0004FarmSupervisorConfig = (cfg) => cfg || { enabled: false, jobs: {} },
-} = farmSupervisorLib || {};
+const readActiveAgentLocks = (...args) =>
+  typeof getFarmSupervisorLib()?.readActiveAgentLocks === "function"
+    ? getFarmSupervisorLib().readActiveAgentLocks(...args)
+    : [];
+const readFarmJobTelemetry = (...args) =>
+  typeof getFarmSupervisorLib()?.readFarmJobTelemetry === "function"
+    ? getFarmSupervisorLib().readFarmJobTelemetry(...args)
+    : null;
+const resolveKnownJobPid = (...args) =>
+  typeof getFarmSupervisorLib()?.resolveKnownJobPid === "function"
+    ? getFarmSupervisorLib().resolveKnownJobPid(...args)
+    : null;
+const readP0004FarmSupervisorConfig = (...args) =>
+  typeof getFarmSupervisorLib()?.readFarmSupervisorConfig === "function"
+    ? getFarmSupervisorLib().readFarmSupervisorConfig(...args)
+    : { enabled: false, jobs: {} };
+const writeP0004FarmSupervisorConfig = (...args) =>
+  typeof getFarmSupervisorLib()?.writeFarmSupervisorConfig === "function"
+    ? getFarmSupervisorLib().writeFarmSupervisorConfig(...args)
+    : args[0] || { enabled: false, jobs: {} };
 
 const FARM_RESPAWN_COOLDOWN_MS = 3 * 60_000;
-const HEAVY_FARM_SLOT_MS = 20 * 60_000;
+const FARM_BOOT_GRACE_SEC = 60;
+const MAX_CONCURRENT_HEAVY_FARM_JOBS = 6;
 const SEQUENTIAL_HEAVY_FARM_IDS = new Set([
   "fb-fleet-autologin",
   "fasttrack-totp-healer",
   "fleet-autonomous-maintainer",
   "fanpage-fleet-daemon",
   "muse-fleet-onboard",
+  "claude-onboard-matrix",
 ]);
 const farmLastSpawnAttemptByJob = new Map();
 
@@ -2326,11 +2413,13 @@ export function getFarmSupervisorStatus(existingScan = null, adaptive = null) {
       }
     }
     const telemetry = readFarmJobTelemetry(job.id, activeLocks, DEV_ROOT);
+    const knownLockPid = primaryMatches.length === 0 ? resolveKnownJobPid(job, DEV_ROOT) : null;
+    const isRunning = primaryMatches.length > 0 || Boolean(knownLockPid);
     return {
       ...job,
-      running: primaryMatches.length > 0,
-      pid: primaryMatches[0]?.pid || null,
-      shardPids: primaryMatches.map((m) => m.pid),
+      running: isRunning,
+      pid: primaryMatches[0]?.pid || knownLockPid || null,
+      shardPids: primaryMatches.length > 0 ? primaryMatches.map((m) => m.pid) : knownLockPid ? [knownLockPid] : [],
       duplicatePids,
       ramMB: Math.round(primaryMatches.reduce((sum, m) => sum + (m.ramMB || 0), 0) * 10) / 10,
       telemetry,
@@ -2394,51 +2483,40 @@ export async function runFarmSupervisorTick(existingScan = null) {
   const uptimeSec = os.uptime();
   const nowMs = Date.now();
   const runningHeavyJobs = status.jobs.filter((j) => SEQUENTIAL_HEAVY_FARM_IDS.has(j.id) && j.running);
-  const queuedHeavyAutoJobs = status.jobs.filter(
-    (j) => SEQUENTIAL_HEAVY_FARM_IDS.has(j.id) && j.autoResume && !j.running,
-  );
   let cfg = null;
   let cfgChanged = false;
 
-  // Time-sliced Sequential Round-Robin: keep at most 1 heavy Chromium batch job running at a time;
-  // if another heavy autoResume job is waiting and the active slot exceeded 20 minutes, rotate cleanly.
-  if (api && runningHeavyJobs.length > 0 && (runningHeavyJobs.length > 1 || queuedHeavyAutoJobs.length > 0)) {
+  // Allow up to MAX_CONCURRENT_HEAVY_FARM_JOBS (6) running in parallel on high-core workstations;
+  // only trim excess if running count exceeds the parallel ceiling.
+  if (api && runningHeavyJobs.length > MAX_CONCURRENT_HEAVY_FARM_JOBS) {
     const sortedRunning = [...runningHeavyJobs].sort((a, b) => {
       const aAt = Date.parse(a.lastStartedAt || "") || 0;
       const bAt = Date.parse(b.lastStartedAt || "") || 0;
       return bAt - aAt;
     });
-    for (let i = 0; i < sortedRunning.length; i++) {
+    for (let i = MAX_CONCURRENT_HEAVY_FARM_JOBS; i < sortedRunning.length; i++) {
       const activeJob = sortedRunning[i];
-      const startedMs = Math.max(
-        farmLastSpawnAttemptByJob.get(activeJob.id) || 0,
-        Date.parse(activeJob.lastStartedAt || "") || 0,
-      );
-      const isDuplicateHeavy = i > 0;
-      const slotExpired = queuedHeavyAutoJobs.length > 0 && startedMs > 0 && nowMs - startedMs >= HEAVY_FARM_SLOT_MS;
-      if (isDuplicateHeavy || slotExpired) {
-        for (const pid of activeJob.shardPids || (activeJob.pid ? [activeJob.pid] : [])) {
-          terminatePidNative(api, pid);
-        }
-        activeJob.running = false;
-        if (!cfg) cfg = readFarmSupervisorConfig();
-        const cIdx = cfg.jobs.findIndex((j) => j.id === activeJob.id);
-        if (cIdx >= 0) {
-          cfg.jobs[cIdx].lastStoppedAt = new Date(nowMs).toISOString();
-          cfgChanged = true;
-        }
+      for (const pid of activeJob.shardPids || (activeJob.pid ? [activeJob.pid] : [])) {
+        terminatePidNative(api, pid);
+      }
+      activeJob.running = false;
+      if (!cfg) cfg = readFarmSupervisorConfig();
+      const cIdx = cfg.jobs.findIndex((j) => j.id === activeJob.id);
+      if (cIdx >= 0) {
+        cfg.jobs[cIdx].lastStoppedAt = new Date(nowMs).toISOString();
+        cfgChanged = true;
       }
     }
   }
 
-  const heavySlotBusy = status.jobs.some((j) => SEQUENTIAL_HEAVY_FARM_IDS.has(j.id) && j.running);
+  const activeHeavyCount = status.jobs.filter((j) => SEQUENTIAL_HEAVY_FARM_IDS.has(j.id) && j.running).length;
+  const heavySlotsFull = activeHeavyCount >= MAX_CONCURRENT_HEAVY_FARM_JOBS;
   const missingAutoJobs = status.jobs
     .filter((j) => {
       if (!j.autoResume || j.running) return false;
-      // Never auto-launch heavy Chromium-spawning farm daemons during the first 5 minutes after Windows boot
-      if (uptimeSec < 300 && j.id !== "muse-headless-adapter") return false;
-      // Enforce Sequential Queue: only 1 heavy Chromium batch job active at a time
-      if (SEQUENTIAL_HEAVY_FARM_IDS.has(j.id) && heavySlotBusy) return false;
+      // Brief 60s boot grace before staggered heavy daemon starts so desktop/Stealth settle cleanly
+      if (uptimeSec < FARM_BOOT_GRACE_SEC && j.id !== "muse-headless-adapter") return false;
+      if (SEQUENTIAL_HEAVY_FARM_IDS.has(j.id) && heavySlotsFull) return false;
       // Enforce 3-minute per-job respawn backoff so exiting/blocked scripts never rapid-loop every 20s tick
       const memLast = farmLastSpawnAttemptByJob.get(j.id) || 0;
       const cfgLast = j.lastStartedAt ? Date.parse(j.lastStartedAt) || 0 : 0;

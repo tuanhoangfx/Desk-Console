@@ -1,5 +1,5 @@
 import {
-  withDesktopHubAuthHeaders,
+  desktopHubFetch,
   type DesktopAuthBootTelemetry,
 } from "@tool-workspace/hub-identity";
 import { fetchDeskHost, resolveDeskApiOrigin } from "./host-fetch-recovery";
@@ -9,15 +9,20 @@ function apiOrigin(): string {
 }
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
-  const headers = withDesktopHubAuthHeaders(init?.headers);
-  if (init?.body && !headers.has("Content-Type")) {
-    headers.set("Content-Type", "application/json");
-  }
-  const res = await fetchDeskHost(path, {
-    ...init,
-    headers,
-    signal: init?.signal ?? AbortSignal.timeout(8000),
-  });
+  const res = await fetchDeskHost(
+    path,
+    {
+      ...init,
+      signal: init?.signal ?? AbortSignal.timeout(8000),
+    },
+    {
+      fetchImpl: (url, fetchInit) =>
+        desktopHubFetch(String(url), fetchInit, {
+          code: "P0001",
+          defaultJsonContentType: Boolean(init?.body),
+        }),
+    },
+  );
   const data = (await res.json().catch(() => ({}))) as T & { ok?: boolean; error?: string };
   if (!res.ok) throw new Error(data.error || `${res.status} ${path}`);
   return data;
@@ -890,7 +895,13 @@ export const deskApi = {
       method: "POST",
       body: JSON.stringify({ action, ...payload }),
       signal: AbortSignal.timeout(
-        action === "fetch-all-releases" ? 300000 : action === "sync-zalo-instances" ? 120000 : 45000,
+        action === "fetch-all-releases"
+          ? 300000
+          : action === "upgrade-cursor" || action === "upgrade-codex"
+            ? 180000
+            : action === "sync-zalo-instances"
+              ? 120000
+              : 45000,
       ),
     }),
   themeModStatus: () => req<AntigravityThemeModStatusResponse>("/api/antigravity-theme-mod/status"),
@@ -914,7 +925,7 @@ export const deskApi = {
 export type ManagedAppRow = {
   id: string;
   name: string;
-  product: "antigravity" | "cursor" | "claudeCode" | "zalo";
+  product: "antigravity" | "cursor" | "claudeCode" | "codex" | "zalo";
   kind: "primary" | "sxs" | "cli" | "instance";
   brandId?: string;
   brandIconSrc?: string;
@@ -969,6 +980,8 @@ export type ManagedAppRow = {
   themeHookMtimeAt?: string | null;
   processStartedAt?: string | null;
   themeHookRestartNeeded?: boolean;
+  themeHookValid?: boolean;
+  themeHookError?: string | null;
   boundEmail?: string | null;
   boundTier?: string | null;
   quotaGeminiPct?: number | null;
@@ -977,6 +990,9 @@ export type ManagedAppRow = {
   quotaAiCredits?: number | null;
   quotaAiCreditsLimit?: number | null;
   quotaCreditsLabel?: string | null;
+  quotaFlowCredits?: number | null;
+  quotaFlowCreditsLimit?: number | null;
+  quotaFlowCreditsLabel?: string | null;
   quotaResetTime?: string | null;
   quotaUpdatedAt?: string | null;
   quotaLabel?: string | null;
@@ -1025,6 +1041,17 @@ export type ManagedAppsResponse = {
   rows: ManagedAppRow[];
   releases?: ManagedAppReleaseItem[];
   cursorReleases?: ManagedAppReleaseItem[];
+  codexReleases?: ManagedAppReleaseItem[];
+  claudeCodeReleases?: ManagedAppReleaseItem[];
+  autoUpgradeCursorWhenIdle?: boolean;
+  vaultChecksums?: {
+    ok: boolean;
+    checkedAt: string;
+    totalFiles: number;
+    verifiedCount: number;
+    missingCount: number;
+    corruptCount: number;
+  } | null;
   driveVaultSync?: DriveVaultSyncStatus | null;
   themeMod?: {
     config: AntigravityThemeModConfig;

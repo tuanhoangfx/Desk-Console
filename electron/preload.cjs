@@ -1,5 +1,7 @@
 const { contextBridge, ipcRenderer } = require("electron");
-const { createPreloadUpdateBridge } = require("./lib/desktop-host-kit.cjs");
+const { createPreloadHubAuthBridge, createPreloadUpdateBridge } = require("./lib/desktop-host-kit.cjs");
+
+contextBridge.exposeInMainWorld("hubDesktopAuth", createPreloadHubAuthBridge(ipcRenderer));
 
 contextBridge.exposeInMainWorld("deskConsole", {
   apiOrigin: `http://127.0.0.1:${process.env.DESK_API_PORT || 6010}`,

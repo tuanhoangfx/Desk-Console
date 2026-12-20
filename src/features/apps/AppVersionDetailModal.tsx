@@ -51,6 +51,9 @@ type Props = {
   row: ManagedAppRow;
   releases: ManagedAppReleaseItem[];
   cursorReleases?: ManagedAppReleaseItem[];
+  codexReleases?: ManagedAppReleaseItem[];
+  claudeCodeReleases?: ManagedAppReleaseItem[];
+  autoUpgradeCursorWhenIdle?: boolean;
   driveVaultSync?: DriveVaultSyncStatus | null;
   themeMod?: ManagedAppsResponse["themeMod"] | null;
   busyAction: string | null;
@@ -63,6 +66,9 @@ export function AppVersionDetailModal({
   row,
   releases,
   cursorReleases = [],
+  codexReleases = [],
+  claudeCodeReleases = [],
+  autoUpgradeCursorWhenIdle = false,
   driveVaultSync = null,
   themeMod = null,
   busyAction,
@@ -72,11 +78,21 @@ export function AppVersionDetailModal({
 }: Props) {
   const isAntigravity = row.product === "antigravity";
   const isCursor = row.product === "cursor";
+  const isCodex = row.product === "codex";
+  const isClaudeCode = row.product === "claudeCode";
+  const isCliManaged = isCodex || isClaudeCode;
   const isZalo = row.product === "zalo";
   const isPrimaryIde = row.kind === "primary" && (row.product === "antigravity" || row.product === "cursor");
+  const isVaultManaged = isPrimaryIde || isCliManaged;
   const isSxs = row.kind === "sxs";
   const busy = busyAction !== null;
-  const activeReleases = isCursor ? cursorReleases : releases;
+  const activeReleases = isCursor
+    ? cursorReleases
+    : isCodex
+      ? codexReleases
+      : isClaudeCode
+        ? claudeCodeReleases
+        : releases;
 
   const [selectedReleaseVer, setSelectedReleaseVer] = useState<string>("");
   useEffect(() => {
@@ -96,14 +112,14 @@ export function AppVersionDetailModal({
       { id: "desk-app-overview", label: "Version & Status", emoji: "📦" },
       ...(isAntigravity ? [{ id: "desk-app-theme", label: "Theme & Quota", emoji: "🎨" }] : []),
       ...(isPrimaryIde ? [{ id: "desk-app-guard", label: "Update Guard", emoji: "🛡️" }] : []),
-      ...(isPrimaryIde ? [{ id: "desk-app-installers", label: "Rollback Vault", emoji: "🗂️" }] : []),
+      ...(isVaultManaged ? [{ id: "desk-app-installers", label: "Rollback Vault", emoji: "🗂️" }] : []),
       ...(isSxs ? [{ id: "desk-app-sxs", label: "Side-by-Side", emoji: "🔀" }] : []),
       ...(isZalo ? [{ id: "desk-app-zalo", label: "Zalo Multi-Instance", emoji: "💬" }] : []),
       ...(isPrimaryIde ? [{ id: "desk-app-snapshots", label: "State Snapshots", emoji: "💾" }] : []),
       ...(isPrimaryIde ? [{ id: "desk-app-vsix", label: "Core VSIX", emoji: "🧩" }] : []),
       { id: "desk-app-console", label: "Console & History", emoji: "🖥️" },
     ],
-    [isAntigravity, isPrimaryIde, isSxs, isZalo],
+    [isAntigravity, isPrimaryIde, isSxs, isVaultManaged, isZalo],
   );
   const sectionIds = useMemo(() => toc.map((t) => t.id), [toc]);
 
@@ -149,11 +165,13 @@ export function AppVersionDetailModal({
               ? ` · Unavailable (${rel.unavailableStatus || 404})`
               : isCursor
                 ? " · Cursor Official"
-                : " · GCS Official"
+                : isCliManaged
+                  ? " · npm Official"
+                  : " · GCS Official"
         }`,
         emoji: rel.archived ? "✅" : rel.unavailable ? "⛔" : "☁️",
       })),
-    [activeReleases, isCursor],
+    [activeReleases, isCliManaged, isCursor],
   );
 
   const installerItems = row.installerItems || [];
@@ -408,7 +426,7 @@ export function AppVersionDetailModal({
                           : globalPresetLabel}
                       </DeskDetailReadonlyField>
                       <DeskDetailReadonlyField label="Model Quota" headerEmoji="📊">
-                        {row.quotaLabel || row.quotaCreditsLabel ? (
+                        {row.quotaLabel || row.quotaCreditsLabel || row.quotaFlowCreditsLabel ? (
                           <div className="flex flex-wrap items-center gap-2">
                             {row.quotaLabel ? <span className="font-mono text-emerald-300">{row.quotaLabel}</span> : null}
                             {row.quotaTierLabel ? (
@@ -422,6 +440,22 @@ export function AppVersionDetailModal({
                                 title="AI Credits"
                               >
                                 {row.quotaCreditsLabel}
+                              </span>
+                            ) : null}
+                            {row.quotaFlowCreditsLabel ? (
+                              <span
+                                className="rounded-full border border-emerald-400/35 bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] text-emerald-200"
+                                title="Google Flow / Veo 3 AI Credits (P0010)"
+                              >
+                                Flow {row.quotaFlowCreditsLabel}
+                              </span>
+                            ) : null}
+                            {row.themeHookValid === false ? (
+                              <span
+                                className="rounded-full border border-rose-400/40 bg-rose-500/15 px-1.5 py-0.5 font-mono text-[10px] text-rose-200"
+                                title={row.themeHookError || "electron-hook.cjs contract check failed"}
+                              >
+                                Hook Error
                               </span>
                             ) : null}
                             {row.quotaUpdatedAt ? (
@@ -510,6 +544,20 @@ export function AppVersionDetailModal({
                             }
                           />
                         ) : null}
+                        <HubBulkActionButton
+                          icon={<span className="inline-flex text-[13px] leading-none" aria-hidden>🎬</span>}
+                          label="Probe Flow"
+                          title="Probe live Google Flow / Veo 3 AI Credits via P0010 (:6012)"
+                          tone="sky"
+                          variant="filled"
+                          disabled={busy}
+                          onClick={() =>
+                            void onAction("probe-flow-quota", {
+                              ...(isSxs && row.version ? { version: row.version } : {}),
+                              ...(row.boundEmail ? { email: row.boundEmail } : {}),
+                            })
+                          }
+                        />
                         {!isSxs ? (
                           <HubBulkActionButton
                             icon={<span className="inline-flex text-[13px] leading-none" aria-hidden>🌌</span>}
@@ -766,6 +814,48 @@ export function AppVersionDetailModal({
                             })
                           }
                         />
+                        {isCursor ? (
+                          <>
+                            <HubBulkActionButton
+                              icon={<span className="inline-flex text-[13px] leading-none" aria-hidden>🚀</span>}
+                              label={
+                                busyAction === `upgrade-cursor:${row.latestVersion || ""}` || busyAction === "upgrade-cursor"
+                                  ? "Upgrading Cursor..."
+                                  : row.latestVersion && row.outdated
+                                    ? `Upgrade to v${row.latestVersion}`
+                                    : "Silent Upgrade from Vault"
+                              }
+                              title="Snapshot Cursor state, run silent Inno Setup upgrade when Cursor is closed, and keep updates pinned OFF"
+                              tone={row.outdated ? "sky" : "indigo"}
+                              variant="filled"
+                              disabled={busy || Boolean(row.isRunning)}
+                              onClick={() =>
+                                void onAction("upgrade-cursor", {
+                                  ...(row.latestVersion ? { version: row.latestVersion } : {}),
+                                  onlyIfIdle: true,
+                                  silent: true,
+                                })
+                              }
+                            />
+                            <HubBulkActionButton
+                              icon={<span className="inline-flex text-[13px] leading-none" aria-hidden>{autoUpgradeCursorWhenIdle ? "🟢" : "⏸️"}</span>}
+                              label={
+                                autoUpgradeCursorWhenIdle
+                                  ? "Auto-Upgrade When Idle: ON"
+                                  : "Auto-Upgrade When Idle: OFF"
+                              }
+                              title="Toggle 6h Vault Cron idle silent upgrade for Cursor Desktop"
+                              tone={autoUpgradeCursorWhenIdle ? "emerald" : "neutral"}
+                              variant="filled"
+                              disabled={busy}
+                              onClick={() =>
+                                void onAction("toggle-cursor-auto-upgrade", {
+                                  enabled: !autoUpgradeCursorWhenIdle,
+                                })
+                              }
+                            />
+                          </>
+                        ) : null}
                         {isAntigravity ? (
                           <HubBulkActionButton
                             icon={<span className="inline-flex text-[13px] leading-none" aria-hidden>{row.aclLocked ? "🔓" : "🔒"}</span>}
@@ -789,17 +879,19 @@ export function AppVersionDetailModal({
                   </HubAdmSectionBlock>
                 ) : null}
 
-                {isPrimaryIde ? (
+                {isVaultManaged ? (
                   <HubAdmSectionBlock
                     {...deskDetailSectionProps({
                       id: "desk-app-installers",
-                      label: "GCS Release Feed & Rollback Installer Vault",
+                      label: isCliManaged
+                        ? "npm Release Feed & CLI Archive Vault"
+                        : "GCS Release Feed & Rollback Installer Vault",
                       emoji: "🗂️",
                       sectionKey: "identity",
                     })}
                   >
                     <div className="space-y-3 text-xs">
-                      {(isAntigravity || isCursor) ? (
+                      {(isAntigravity || isCursor || isCliManaged) ? (
                         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2">
                           <div className="space-y-0.5 text-[11px] text-[var(--muted)]">
                             <div>
@@ -818,32 +910,87 @@ export function AppVersionDetailModal({
                                 : "Configure JB0006 in Folder Sync jobs"}
                             </div>
                           </div>
-                          <HubBulkActionButton
-                            icon={<span className="inline-flex text-[13px] leading-none" aria-hidden>☁️</span>}
-                            label={
-                              busyAction === "sync-drive-vault" || driveVaultSync?.status === "running"
-                                ? "Syncing JB0006..."
-                                : "Sync Drive Vault"
-                            }
-                            title="Run JB0006 mirror-local upload to gdrive:IDE-Installers-Vault now"
-                            tone="indigo"
-                            variant="filled"
-                            disabled={busy || !driveVaultSync?.jobId || driveVaultSync.status === "running"}
-                            onClick={() => void onAction("sync-drive-vault")}
-                          />
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {isCliManaged ? (
+                              <HubBulkActionButton
+                                icon={<span className="inline-flex text-[13px] leading-none" aria-hidden>⚡</span>}
+                                label={
+                                  busyAction === (isCodex ? "upgrade-codex" : "upgrade-claude-code")
+                                    ? `Upgrading ${isCodex ? "Codex" : "Claude"}...`
+                                    : row.latestVersion && (row.outdated || !row.version)
+                                      ? `${row.version ? "Upgrade" : "Install"} CLI to v${row.latestVersion}`
+                                      : `Upgrade ${isCodex ? "Codex" : "Claude"} CLI (WinGet)`
+                                }
+                                title={`Install or upgrade ${isCodex ? "OpenAI Codex" : "Anthropic Claude Code"} CLI via WinGet when idle and sync tarball vault`}
+                                tone={row.outdated || !row.version ? "amber" : "emerald"}
+                                variant="filled"
+                                disabled={busy || Boolean(row.isRunning)}
+                                onClick={() =>
+                                  void onAction(isCodex ? "upgrade-codex" : "upgrade-claude-code", {
+                                    onlyIfIdle: true,
+                                  })
+                                }
+                              />
+                            ) : null}
+                            <HubBulkActionButton
+                              icon={<span className="inline-flex text-[13px] leading-none" aria-hidden>🛡️</span>}
+                              label={busyAction === "verify-vault-checksums" ? "Verifying..." : "Verify SHA-256"}
+                              title="Verify SHA-256 integrity of all vaulted installers and CLI tarballs against manifest.json"
+                              tone="sky"
+                              variant="filled"
+                              disabled={busy}
+                              onClick={() => void onAction("verify-vault-checksums")}
+                            />
+                            <HubBulkActionButton
+                              icon={<span className="inline-flex text-[13px] leading-none" aria-hidden>☁️</span>}
+                              label={
+                                busyAction === "sync-drive-vault" || driveVaultSync?.status === "running"
+                                  ? "Syncing JB0006..."
+                                  : "Sync Drive Vault"
+                              }
+                              title="Run JB0006 mirror-local upload to gdrive:IDE-Installers-Vault now"
+                              tone="indigo"
+                              variant="filled"
+                              disabled={busy || !driveVaultSync?.jobId || driveVaultSync.status === "running"}
+                              onClick={() => void onAction("sync-drive-vault")}
+                            />
+                          </div>
                         </div>
                       ) : null}
 
-                      {(isAntigravity || isCursor) && releaseOptions.length > 0 ? (
+                      {(isAntigravity || isCursor || isCliManaged) && releaseOptions.length > 0 ? (
                         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2">
                           <span className="text-[11px] text-[var(--muted)]">
-                            Download official {isCursor ? "Cursor" : "Antigravity"} releases to{" "}
-                            <code className="font-mono text-[var(--text)]">.tools/ide-installers</code>
+                            Download official{" "}
+                            {isCursor
+                              ? "Cursor"
+                              : isCodex
+                                ? "Codex CLI (@openai/codex)"
+                                : isClaudeCode
+                                  ? "Claude Code (@anthropic-ai/claude-code)"
+                                  : "Antigravity"}{" "}
+                            releases to <code className="font-mono text-[var(--text)]">.tools/ide-installers</code>
                           </span>
                           <div className="flex flex-wrap items-center gap-1.5">
                             <HubSingleFilterDropdown
-                              filterKey={isCursor ? "p0001-cursor-release" : "p0001-ag-release"}
-                              label={isCursor ? "Cursor Build" : "GCS Build"}
+                              filterKey={
+                                isCursor
+                                  ? "p0001-cursor-release"
+                                  : isCodex
+                                    ? "p0001-codex-release"
+                                    : isClaudeCode
+                                      ? "p0001-claude-release"
+                                      : "p0001-ag-release"
+                              }
+                              label={
+                                isCursor
+                                  ? "Cursor Build"
+                                  : isCodex
+                                    ? "Codex Release"
+                                    : isClaudeCode
+                                      ? "Claude Release"
+                                      : "GCS Build"
+                              }
                               options={releaseOptions}
                               value={selectedReleaseVer}
                               onChange={setSelectedReleaseVer}
@@ -924,20 +1071,36 @@ export function AppVersionDetailModal({
                                     onClick={() => void onAction("launch-sxs", { version: item.version })}
                                   />
                                 ) : null}
-                                <HubBulkActionButton
-                                  icon={<span className="inline-flex text-[13px] leading-none" aria-hidden>📦</span>}
-                                  label={row.version === item.version ? "Reinstall" : "Install"}
-                                  title={`Snapshot current state and launch ${row.product} v${item.version} setup`}
-                                  tone="amber"
-                                  variant="filled"
-                                  disabled={busy}
-                                  onClick={() =>
-                                    void onAction("launch-installer", {
-                                      product: row.product,
-                                      version: item.version,
-                                    })
-                                  }
-                                />
+                                {!isCliManaged ? (
+                                  <HubBulkActionButton
+                                    icon={<span className="inline-flex text-[13px] leading-none" aria-hidden>📦</span>}
+                                    label={row.version === item.version ? "Reinstall" : "Install"}
+                                    title={`Snapshot current state and launch ${row.product} v${item.version} setup`}
+                                    tone="amber"
+                                    variant="filled"
+                                    disabled={busy}
+                                    onClick={() =>
+                                      void onAction("launch-installer", {
+                                        product: row.product,
+                                        version: item.version,
+                                      })
+                                    }
+                                  />
+                                ) : (
+                                  <HubBulkActionButton
+                                    icon={<span className="inline-flex text-[13px] leading-none" aria-hidden>⚡</span>}
+                                    label="Upgrade CLI"
+                                    title={`Upgrade ${isCodex ? "OpenAI Codex" : "Anthropic Claude Code"} CLI via WinGet when idle`}
+                                    tone="emerald"
+                                    variant="filled"
+                                    disabled={busy || Boolean(row.isRunning)}
+                                    onClick={() =>
+                                      void onAction(isCodex ? "upgrade-codex" : "upgrade-claude-code", {
+                                        onlyIfIdle: true,
+                                      })
+                                    }
+                                  />
+                                )}
                               </div>
                             </div>
                           ))}

@@ -369,10 +369,10 @@ export function RunnersScreen() {
         screen="runners"
         tabActive={tabActive}
         showPeriod
-        title="Runners"
+        title="Runner"
         titleIcon={PlayCircle}
         titleIconClass="text-amber-300"
-        sectionRuleLabel="Runners"
+        sectionRuleLabel="Runner"
         searchPlaceholder="Search product code (P0001–P0026), port, Vite UI, host API worker…"
         rows={displayRows}
         onRowFocus={handleRowFocus}

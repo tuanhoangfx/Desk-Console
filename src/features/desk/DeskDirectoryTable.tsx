@@ -4,7 +4,7 @@ import {
   HubDirectoryTableShell,
   HUB_DIRECTORY_ROW_PINNED_CLASS,
   HUB_DIRECTORY_TABLE_INLINE_WRAP_CLASS,
-  buildDirectoryColgroup,
+  buildDirectoryColgroupForShell,
   buildDirectoryColumns,
   hubDirectoryFrameTableClass,
   useHubScopedFreeze,
@@ -98,7 +98,7 @@ export function DeskDirectoryTable({
     [defaultSortOnly, keys, tableScreen],
   );
   const colgroup = useMemo(
-    () => buildDirectoryColgroup(columns, { includeSelect: true }),
+    () => buildDirectoryColgroupForShell(columns, { showSelect: true }),
     [columns],
   );
   const colByKey = useMemo(() => new Map(columns.map((c) => [c.key, c])), [columns]);

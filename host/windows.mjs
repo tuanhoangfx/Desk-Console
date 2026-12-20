@@ -1089,6 +1089,42 @@ function isActiveDevSchtaskName(name) {
   return /^Dev(?:-|WorkspaceBackup$)/i.test(s) && !RETIRED_SCHTASKS.has(s.toLowerCase());
 }
 
+export function normalizeSchtaskLastResult(rawResult, status = "") {
+  const num = Number(rawResult);
+  const token =
+    Number.isFinite(num) && num < 0
+      ? `0x${(num >>> 0).toString(16)}`
+      : String(rawResult ?? "0").trim();
+  const low = token.toLowerCase();
+  const isRunning = String(status || "").trim().toLowerCase() === "running";
+  if (
+    low === "2147946720" ||
+    low === "-2147020576" ||
+    low === "0x800710e0"
+  ) {
+    return isRunning ? "267009" : "0";
+  }
+  if (
+    low === "" ||
+    low === "0x0" ||
+    low === "0x00000000" ||
+    low === "267011" ||
+    low === "0x41303" ||
+    low === "0x00041303" ||
+    low === "267014" ||
+    low === "0x41306" ||
+    low === "0x00041306" ||
+    low === "1073807364" ||
+    low === "0x40010004"
+  ) {
+    return "0";
+  }
+  if (low === "0x41301" || low === "0x00041301") {
+    return isRunning ? "267009" : "0";
+  }
+  return token || "0";
+}
+
 export function parseSchtasksListVerbose(text) {
   const blocks = String(text || "").split(/^\s*TaskName:\s+/im).slice(1);
   const seen = new Set();
@@ -1098,6 +1134,7 @@ export function parseSchtasksListVerbose(text) {
     if (!name || !isActiveDevSchtaskName(name) || seen.has(name)) continue;
     seen.add(name);
     const pick = (re) => (block.match(re)?.[1] || "").trim();
+    const rawStatus = pick(/^\s*Status:\s+(.+)$/im);
     const rawLastRun = pick(/^\s*Last Run Time:\s+(.+)$/im);
     const rawLastResult = pick(/^\s*Last Result:\s+(.+)$/im);
     const rawNextRun = pick(/^\s*Next Run Time:\s+(.+)$/im);
@@ -1106,12 +1143,11 @@ export function parseSchtasksListVerbose(text) {
     const repeatEvery = pick(/^\s*Repeat: Every:\s+(.+)$/im);
     const taskToRun = pick(/^\s*Task To Run:\s+(.+)$/im);
     const isoLastRun = parseWindowsSchtasksDateToIso(rawLastRun);
-    const normalizedResult =
-      rawLastResult === "267011" || rawLastResult === "0x41303" ? "0" : rawLastResult;
+    const normalizedResult = normalizeSchtaskLastResult(rawLastResult, rawStatus);
     rows.push({
       id: name,
       name,
-      status: pick(/^\s*Status:\s+(.+)$/im),
+      status: rawStatus,
       lastRun: isoLastRun || rawLastRun,
       lastRunIso: isoLastRun,
       lastResult: normalizedResult,
@@ -1192,13 +1228,8 @@ export function parseTaskSchedulerComTsv(stdout) {
     const name = String(rawName || "").replace(/^\\/, "").trim();
     if (!name || !isActiveDevSchtaskName(name) || seen.has(name)) continue;
     seen.add(name);
-    const unsignedRes = Number(rawLastResult);
-    const hexResult =
-      Number.isFinite(unsignedRes) && unsignedRes < 0
-        ? `0x${(unsignedRes >>> 0).toString(16)}`
-        : String(rawLastResult || "0").trim();
-    const normalizedResult =
-      hexResult === "267011" || hexResult === "0x41303" ? "0" : hexResult;
+    const cleanStatus = String(status || "Ready").trim();
+    const normalizedResult = normalizeSchtaskLastResult(rawLastResult, cleanStatus);
     const taskToRun = extractCommandFromTaskXml(xml);
     const regDateRaw = (String(xml || "").match(/<RegistrationInfo>[\s\S]*?<Date>\s*([^<\s]+)\s*<\/Date>/i)?.[1] || "").trim();
     const regDateParsed = regDateRaw ? new Date(regDateRaw) : null;
@@ -1211,7 +1242,7 @@ export function parseTaskSchedulerComTsv(stdout) {
       id: name,
       name,
       createdAt,
-      status: String(status || "Ready").trim(),
+      status: cleanStatus,
       lastRun: cleanIso || localLastRun || "N/A",
       lastRunIso: cleanIso,
       lastResult: normalizedResult,
@@ -1226,7 +1257,7 @@ export function parseTaskSchedulerComTsv(stdout) {
 
 async function queryDevTasksViaComBatch() {
   if (process.platform !== "win32" || !fs.existsSync(QUERY_DEV_TASKS_JS)) return null;
-  const r = await spawnWinAsync("cscript.exe", ["//NoLogo", "//E:JScript", QUERY_DEV_TASKS_JS], 4500);
+  const r = await spawnWinAsync("cscript.exe", ["//NoLogo", "//E:JScript", QUERY_DEV_TASKS_JS], 7500);
   if (!r.ok) return null;
   const rows = parseTaskSchedulerComTsv(r.stdout);
   if (rows.length > 0) {
@@ -1262,11 +1293,18 @@ export async function queryNamedTask(name) {
 }
 
 async function discoverDevTasks() {
+  const verbose = await spawnWinAsync("schtasks", ["/Query", "/FO", "LIST", "/V"], 8500);
+  if (verbose.ok) {
+    const detailed = parseSchtasksListVerbose(verbose.stdout);
+    if (detailed.length > 0) {
+      writeTaskNames(detailed.map((row) => row.name));
+      return detailed;
+    }
+  }
   const r = await spawnWinAsync("schtasks", ["/Query", "/FO", "LIST"], 5000);
   const discovered = parseSchtasksListVerbose(r.stdout);
-  const names = writeTaskNames(discovered.map((row) => row.name));
-  const detailed = (await Promise.all(names.map(queryNamedTask))).filter(Boolean);
-  return detailed.length ? detailed : discovered;
+  writeTaskNames(discovered.map((row) => row.name));
+  return discovered;
 }
 
 export async function listDevTasks(force = false) {
@@ -1282,15 +1320,6 @@ export async function listDevTasks(force = false) {
       if (Array.isArray(comRows)) {
         tasksCache = { at: Date.now(), rows: comRows };
         return comRows;
-      }
-      const stored = readTaskNames();
-      if (stored.names.length) {
-        const rows = (await Promise.all(stored.names.map(queryNamedTask))).filter(Boolean);
-        if (rows.length) {
-          tasksCache = { at: Date.now(), rows };
-          if (force || Math.abs(Date.now() - stored.at) > NAMES_TTL_MS) void discoverDevTasks();
-          return rows;
-        }
       }
       const rows = await discoverDevTasks();
       tasksCache = { at: Date.now(), rows };

@@ -156,9 +156,9 @@ export function ClipsScreen() {
     <>
       <DeskDirectoryScreen
         screen="clips"
-        title="Clips"
+        title="Clip"
         titleIcon={ClipboardList}
-        sectionRuleLabel="Clips"
+        sectionRuleLabel="Clip"
         rows={rows}
         tabActive={tabActive}
         onRowFocus={setDetailId}

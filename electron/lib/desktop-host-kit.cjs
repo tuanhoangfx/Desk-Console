@@ -14,12 +14,172 @@
  * 5. Preload `HubDesktopUpdateBridge` factory (`createPreloadUpdateBridge`).
  */
 
-const { spawn, spawnSync } = require("node:child_process");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const http = require("node:http");
 const https = require("node:https");
+const Module = require("node:module");
+const os = require("node:os");
 const path = require("node:path");
+
+const rawFs = (() => {
+  try {
+    return require("original-fs");
+  } catch {
+    return fs;
+  }
+})();
+
+const DEFAULT_STAGED_EARLY_PENDING_MS = 2 * 60 * 60 * 1000;
+const DEFAULT_STAGED_EARLY_IDLE_PENDING_MS = 30 * 60 * 1000;
+const DEFAULT_STAGED_MAX_PENDING_MS = 24 * 60 * 60 * 1000;
+const MIN_VALID_STAGED_ASAR_BYTES = 10_000_000;
+const _desktopFileShaCache = new Map();
+
+function resolveDesktopPreloadWindowsHidePath(opts = {}) {
+  if (process.platform !== "win32") return "";
+  const resourcesDir =
+    opts.resourcesDir || (typeof process.resourcesPath === "string" ? process.resourcesPath : "");
+  const productRoot = opts.productRoot || "";
+  const envHint = String(process.env.HUB_PRELOAD_WINDOWS_HIDE || "").trim();
+  const candidates = [
+    envHint,
+    resourcesDir ? path.join(resourcesDir, "hot-patch", "electron", "lib", "preload-windows-hide.cjs") : "",
+    resourcesDir ? path.join(resourcesDir, "hot-patch", "scripts", "lib", "preload-windows-hide.cjs") : "",
+    resourcesDir ? path.join(resourcesDir, "scripts", "lib", "preload-windows-hide.cjs") : "",
+    path.join(__dirname, "preload-windows-hide.cjs"),
+    productRoot ? path.resolve(productRoot, "..", "scripts", "lib", "preload-windows-hide.cjs") : "",
+    path.resolve(__dirname, "..", "..", "scripts", "lib", "preload-windows-hide.cjs"),
+    path.resolve(__dirname, "..", "..", "..", "scripts", "lib", "preload-windows-hide.cjs"),
+    path.resolve(__dirname, "..", "..", "Tool", "scripts", "lib", "preload-windows-hide.cjs"),
+    "E:\\Dev\\Tool\\scripts\\lib\\preload-windows-hide.cjs",
+  ].filter(Boolean);
+  for (const candidate of candidates) {
+    try {
+      if (fs.existsSync(candidate)) return candidate;
+    } catch {
+      /* ignore */
+    }
+  }
+  return "";
+}
+
+function ensureDesktopWindowsHideGuard(opts = {}) {
+  if (process.platform !== "win32" || process.env.FORCE_VISIBLE_CONSOLE === "1") {
+    return { installed: false, source: "skipped" };
+  }
+  const cp = require("node:child_process");
+  const preloadPath = resolveDesktopPreloadWindowsHidePath(opts);
+  if (preloadPath && !cp.__windowsHideGuardV2Installed) {
+    try {
+      require(preloadPath);
+      if (cp.__windowsHideGuardV2Installed) {
+        return { installed: true, source: preloadPath };
+      }
+    } catch {
+      /* fall through to self-contained V2 fallback */
+    }
+  }
+  if (!cp.__windowsHideGuardV2Installed) {
+    try {
+      const hasInherit = (o) =>
+        o && (o.stdio === "inherit" || (Array.isArray(o.stdio) && o.stdio.includes("inherit")));
+      if (cp.ChildProcess?.prototype?.spawn) {
+        const origProtoSpawn = cp.ChildProcess.prototype.spawn;
+        cp.ChildProcess.prototype.spawn = function safeDesktopProtoSpawn(options) {
+          if (options && typeof options === "object") {
+            if (options.windowsHide === undefined) options.windowsHide = true;
+            const f = String(options.file || "");
+            const isChromiumHeadless =
+              /(?:^|[\\/])(?:chrome-headless\.exe|chrome-headless-shell\.exe|headless_shell\.exe)$/i.test(f) ||
+              (/[\\/]chrome\.exe$/i.test(f) &&
+                Array.isArray(options.args) &&
+                options.args.some((a) => typeof a === "string" && /^--headless(?:=|$)/i.test(a)));
+            if (isChromiumHeadless && !hasInherit(options)) {
+              options.windowsHide = true;
+              options.detached = false;
+            }
+          }
+          return origProtoSpawn.call(this, options);
+        };
+      }
+      const injectAsyncHide = (args) => {
+        if (args.length === 1) return [args[0], { windowsHide: true }];
+        if (args.length === 2) {
+          if (Array.isArray(args[1])) return [args[0], args[1], { windowsHide: true }];
+          if (typeof args[1] === "function") return [args[0], { windowsHide: true }, args[1]];
+          if (args[1] && typeof args[1] === "object") {
+            return [args[0], { ...args[1], windowsHide: args[1].windowsHide === undefined ? true : args[1].windowsHide }];
+          }
+          return [args[0], args[1], { windowsHide: true }];
+        }
+        if (args.length >= 3) {
+          const out = [...args];
+          if (Array.isArray(out[1])) {
+            if (typeof out[2] === "function") out.splice(2, 0, { windowsHide: true });
+            else if (out[2] && typeof out[2] === "object") {
+              out[2] = { ...out[2], windowsHide: out[2].windowsHide === undefined ? true : out[2].windowsHide };
+            } else if (out[2] === undefined) out[2] = { windowsHide: true };
+          } else if (out[1] && typeof out[1] === "object") {
+            out[1] = { ...out[1], windowsHide: out[1].windowsHide === undefined ? true : out[1].windowsHide };
+          } else if (out[1] === undefined) out[1] = { windowsHide: true };
+          return out;
+        }
+        return args;
+      };
+      for (const fnName of ["spawn", "execFile", "exec", "fork"]) {
+        if (typeof cp[fnName] === "function") {
+          const origFn = cp[fnName];
+          cp[fnName] = function safeDesktopAsyncSpawn(...callArgs) {
+            return origFn.apply(this, injectAsyncHide(callArgs));
+          };
+        }
+      }
+      const withSyncHide = (origFn) =>
+        function safeDesktopSyncSpawn(file, args, options) {
+          if (Array.isArray(args)) {
+            const nextOpts =
+              options && typeof options === "object"
+                ? { ...options, windowsHide: options.windowsHide === undefined ? true : options.windowsHide }
+                : { windowsHide: true };
+            return origFn.call(this, file, args, nextOpts);
+          }
+          if (args && typeof args === "object") {
+            return origFn.call(this, file, {
+              ...args,
+              windowsHide: args.windowsHide === undefined ? true : args.windowsHide,
+            });
+          }
+          return origFn.call(this, file, { windowsHide: true });
+        };
+      if (typeof cp.spawnSync === "function") cp.spawnSync = withSyncHide(cp.spawnSync);
+      if (typeof cp.execFileSync === "function") cp.execFileSync = withSyncHide(cp.execFileSync);
+      if (typeof cp.execSync === "function") {
+        const origExecSync = cp.execSync;
+        cp.execSync = function safeDesktopExecSync(command, options) {
+          const nextOpts =
+            options && typeof options === "object"
+              ? { ...options, windowsHide: options.windowsHide === undefined ? true : options.windowsHide }
+              : { windowsHide: true };
+          return origExecSync.call(this, command, nextOpts);
+        };
+      }
+      cp.__windowsHideGuardInstalled = true;
+      cp.__windowsHideGuardV2Installed = true;
+      if (typeof Module.syncBuiltinESMExports === "function") {
+        Module.syncBuiltinESMExports();
+      }
+      return { installed: true, source: "inline-v2-fallback" };
+    } catch {
+      return { installed: false, source: "error" };
+    }
+  }
+  return { installed: true, source: preloadPath || "already-installed" };
+}
+
+ensureDesktopWindowsHideGuard();
+
+const { spawn, spawnSync } = require("node:child_process");
 
 function compareSemver(a, b) {
   const pa = String(a || "")
@@ -79,6 +239,59 @@ function isHotPatchFreshForResources(resourcesDir) {
     return false;
   }
   return true;
+}
+
+function readUpdatedAtFromManifestJson(manifestPath) {
+  try {
+    if (!manifestPath || !fs.existsSync(manifestPath)) return "";
+    const raw = fs.readFileSync(manifestPath, "utf8");
+    if (!raw || raw.includes("\u0000")) return "";
+    const at = String(JSON.parse(raw)?.manifestUpdatedAt || "").trim();
+    return at && Number.isFinite(Date.parse(at)) ? at : "";
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Resolve newest `manifestUpdatedAt` timestamp across hot-patch, workspace, and app.asar manifests.
+ */
+function resolveDesktopProductVersionUpdatedAt(app, opts = {}) {
+  const packaged = Boolean(app?.isPackaged);
+  const electronDir = opts.electronDir || __dirname;
+  const repoRoot = opts.repoRoot || (packaged ? process.resourcesPath || "" : path.resolve(electronDir, ".."));
+  const isDevWorkspace =
+    opts.isDevWorkspace ??
+    (!packaged ||
+      String(electronDir).toLowerCase().includes("\\e:\\dev\\") ||
+      String(electronDir).toLowerCase().startsWith("e:\\dev\\"));
+
+  let best = "";
+  try {
+    const devWorkspaceManifest = packaged
+      ? path.resolve(process.resourcesPath || "", "..", "..", "..", "tool.manifest.json")
+      : path.join(repoRoot, "tool.manifest.json");
+    const localParentManifest = path.resolve(electronDir, "..", "tool.manifest.json");
+    const localGrandParentManifest = path.resolve(electronDir, "..", "..", "tool.manifest.json");
+    const hotPatchManifest =
+      packaged && process.resourcesPath && isHotPatchFreshForResources(process.resourcesPath)
+        ? path.join(process.resourcesPath, "hot-patch", "tool.manifest.json")
+        : null;
+    const asarManifest = packaged ? path.join(process.resourcesPath || "", "app.asar", "tool.manifest.json") : null;
+    const altManifest = packaged ? path.join(process.resourcesPath || "", "app", "tool.manifest.json") : null;
+    const candidates = isDevWorkspace
+      ? [hotPatchManifest, devWorkspaceManifest, localParentManifest, localGrandParentManifest, asarManifest, altManifest]
+      : [hotPatchManifest, asarManifest, altManifest, localParentManifest, localGrandParentManifest];
+    for (const candidate of candidates) {
+      const at = readUpdatedAtFromManifestJson(candidate);
+      if (at && (!best || Date.parse(at) > Date.parse(best))) {
+        best = at;
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+  return best;
 }
 
 /**
@@ -351,19 +564,27 @@ function createDesktopUpdaterIpcController(opts) {
     resolveAuthToken = null,
     autoDownload = false,
     autoInstallOnAppQuit = true,
+    canAutoInstallOnQuit = null,
     quitAndInstallSilent = false,
     disableDifferentialDownload = false,
     legacyAppChannels = false,
+    getStagedBusyCount = null,
+    getStagedAsarResourcesDir = null,
+    includeSameVersionHashDiff = false,
+    minStagedBytes = MIN_VALID_STAGED_ASAR_BYTES,
   } = opts;
 
   let mainWindow = null;
   let onBeforeQuitHook = typeof opts.onBeforeQuit === "function" ? opts.onBeforeQuit : null;
+  let getStagedBusyCountHook = typeof getStagedBusyCount === "function" ? getStagedBusyCount : null;
   let downloadedInstallerPath = "";
   let downloadedInstallerVersion = "";
   let inFlightCheckPromise = null;
   let inFlightDownloadPromise = null;
   let autoUpdaterInstance;
   let listenersBound = false;
+  let quitAutoInstallHookBound = false;
+  let installStarted = false;
   let lastCheckAt = 0;
   let recheckTimer = null;
 
@@ -787,6 +1008,19 @@ function createDesktopUpdaterIpcController(opts) {
     }
   }
 
+  function shouldAutoInstallOnQuitNow() {
+    if (!app.isPackaged) return false;
+    if (!autoInstallOnAppQuit || runtimeChannel() === "portable" || installStarted) return false;
+    if (typeof canAutoInstallOnQuit === "function") {
+      try {
+        return Boolean(canAutoInstallOnQuit());
+      } catch {
+        return false;
+      }
+    }
+    return true;
+  }
+
   function installUpdate() {
     if (!app.isPackaged) return checkForUpdates();
     if (runtimeChannel() === "portable") {
@@ -796,7 +1030,9 @@ function createDesktopUpdaterIpcController(opts) {
         progress: null,
       });
     }
+    installStarted = true;
     const updater = getAutoUpdater();
+    if (updater) updater.autoInstallOnAppQuit = false;
     setUpdateStatus({
       state: "installing",
       message: `Restarting ${productName} to install update...`,
@@ -841,11 +1077,98 @@ function createDesktopUpdaterIpcController(opts) {
     if (typeof registerOpts.onBeforeQuit === "function") {
       onBeforeQuitHook = registerOpts.onBeforeQuit;
     }
+    if (typeof registerOpts.getStagedBusyCount === "function") {
+      getStagedBusyCountHook = registerOpts.getStagedBusyCount;
+    }
+    try {
+      const { registerHubAuthRelayIpc } = require("./hub-auth-relay.cjs");
+      registerHubAuthRelayIpc(ipcMain);
+    } catch {
+      /* optional in minimal unpackaged test harnesses */
+    }
+    try {
+      const { powerMonitor, BrowserWindow } = require("electron");
+      if (
+        powerMonitor &&
+        typeof powerMonitor.on === "function" &&
+        !globalThis.__hubPowerResumeMonitorBound
+      ) {
+        globalThis.__hubPowerResumeMonitorBound = true;
+        powerMonitor.on("resume", () => {
+          try {
+            const wins =
+              BrowserWindow && typeof BrowserWindow.getAllWindows === "function"
+                ? BrowserWindow.getAllWindows()
+                : [];
+            for (const w of wins) {
+              if (!w || w.isDestroyed() || !w.webContents || w.webContents.isDestroyed()) continue;
+              void w.webContents
+                .executeJavaScript(
+                  "window.dispatchEvent(new CustomEvent('hub:desktop-power-resume'))",
+                )
+                .catch(() => {});
+            }
+          } catch {
+            /* ignore */
+          }
+        });
+      }
+    } catch {
+      /* optional outside Electron main */
+    }
     getAutoUpdater();
+    if (!quitAutoInstallHookBound && app && typeof app.on === "function") {
+      quitAutoInstallHookBound = true;
+      app.on("before-quit", () => {
+        if (autoUpdaterInstance) {
+          autoUpdaterInstance.autoInstallOnAppQuit = shouldAutoInstallOnQuitNow();
+        }
+      });
+      app.on("will-quit", () => {
+        if (!downloadedInstallerPath || !fs.existsSync(downloadedInstallerPath)) return;
+        if (!shouldAutoInstallOnQuitNow()) return;
+        installStarted = true;
+        try {
+          const child = spawn(downloadedInstallerPath, ["/S", "--updated"], {
+            detached: true,
+            stdio: "ignore",
+            windowsHide: true,
+          });
+          child.unref();
+        } catch {
+          /* ignore */
+        }
+      });
+    }
     ipcMain.handle(`${channelPrefix}:get-update-status`, async () => updateStatus);
     ipcMain.handle(`${channelPrefix}:check-for-updates`, async () => checkForUpdates());
     ipcMain.handle(`${channelPrefix}:download-update`, async () => downloadUpdate());
     ipcMain.handle(`${channelPrefix}:install-update`, async () => installUpdate());
+    ipcMain.handle(`${channelPrefix}:get-staged-asar-status`, async () => {
+      const busyRaw = typeof getStagedBusyCountHook === "function" ? await Promise.resolve(getStagedBusyCountHook()).catch(() => 0) : 0;
+      const customResDir = typeof getStagedAsarResourcesDir === "function" ? getStagedAsarResourcesDir() : undefined;
+      return getDesktopStagedAsarStatus({
+        resourcesDir: customResDir,
+        activeWorkCount: Number(busyRaw) || 0,
+        includeSameVersionHashDiff,
+        minStagedBytes,
+      });
+    });
+    ipcMain.handle(`${channelPrefix}:restart-staged-update`, async (_event, restartOpts = {}) => {
+      const busyRaw = typeof getStagedBusyCountHook === "function" ? await Promise.resolve(getStagedBusyCountHook()).catch(() => 0) : 0;
+      const customResDir = typeof getStagedAsarResourcesDir === "function" ? getStagedAsarResourcesDir() : undefined;
+      return executeDesktopStagedAsarRestart({
+        app,
+        electronDir,
+        resourcesDir: customResDir,
+        activeWorkCount: Number(busyRaw) || 0,
+        includeSameVersionHashDiff,
+        force: Boolean(restartOpts?.force),
+        allowSameVersionHashDiff: restartOpts?.allowSameVersionHashDiff !== false,
+        minStagedBytes,
+        onBeforeQuit: () => onBeforeQuitHook?.(),
+      });
+    });
 
     if (legacyAppChannels) {
       ipcMain.handle("app:checkForUpdates", async () => {
@@ -925,6 +1248,8 @@ function createPreloadUpdateBridge(ipcRenderer, channelPrefix) {
     checkForUpdates: () => ipcRenderer.invoke(`${channelPrefix}:check-for-updates`),
     downloadUpdate: () => ipcRenderer.invoke(`${channelPrefix}:download-update`),
     installUpdate: () => ipcRenderer.invoke(`${channelPrefix}:install-update`),
+    getStagedAsarStatus: () => ipcRenderer.invoke(`${channelPrefix}:get-staged-asar-status`),
+    restartStagedUpdate: (opts) => ipcRenderer.invoke(`${channelPrefix}:restart-staged-update`, opts || {}),
     onUpdateStatus: (handler) => {
       const listener = (_event, status) => handler(status);
       ipcRenderer.on(`${channelPrefix}:update-status`, listener);
@@ -966,11 +1291,17 @@ function buildPackagedHostNodeEnv(baseEnv = process.env, opts = {}) {
     }
     env.NODE_PATH = merged.join(path.delimiter);
   }
+  if (process.platform === "win32" && env.FORCE_VISIBLE_CONSOLE !== "1") {
+    const preloadPath = resolveDesktopPreloadWindowsHidePath({ resourcesDir, productRoot });
+    if (preloadPath) {
+      env.HUB_PRELOAD_WINDOWS_HIDE = preloadPath;
+    }
+  }
   return env;
 }
 
 /**
- * Spawns a hidden detached Node helper on `will-quit` when `<resourcesDir>/app.asar.staged` exists.
+ * Spawns a hidden Node helper on `will-quit` when `<resourcesDir>/app.asar.staged` exists.
  * Waits for Electron exit/unlock, verifies ASAR header magic & `.sha256.json`, backs up `app.asar.prev`,
  * swaps `app.asar.staged` -> `app.asar`, and cleans up staged metadata.
  */
@@ -984,8 +1315,13 @@ function scheduleStagedAsarSwapOnQuit(opts = {}) {
   const backupAsar = path.join(resourcesDir, "app.asar.prev");
   try {
     if (!fs.existsSync(stagedAsar) || !fs.existsSync(targetAsar)) return false;
-    const nodewCandidate = opts.nodeExe || "E:\\Dev\\.tools\\nodew.exe";
-    const exe = fs.existsSync(nodewCandidate) ? nodewCandidate : process.execPath;
+    const nodeCuiCandidate = opts.nodeExe || "E:\\Dev\\.tools\\node-v22\\node.exe";
+    const nodewFallback = "E:\\Dev\\.tools\\nodew.exe";
+    const exe = fs.existsSync(nodeCuiCandidate)
+      ? nodeCuiCandidate
+      : fs.existsSync(nodewFallback)
+        ? nodewFallback
+        : process.execPath;
     const inline = `
       setTimeout(() => {
         const fs = require("fs");
@@ -1049,17 +1385,596 @@ function scheduleStagedAsarSwapOnQuit(opts = {}) {
         }
       }, 700);
     `;
+    const exeDir = path.dirname(exe);
+    const isCuiNode = /(?:^|[\\/])node\.exe$/i.test(String(exe));
     const child = spawn(exe, ["-e", inline], {
-      detached: true,
+      cwd: fs.existsSync(exeDir) ? exeDir : undefined,
+      detached: process.platform !== "win32" || !isCuiNode,
       stdio: "ignore",
       windowsHide: true,
       env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
     });
+    child.on("error", () => {});
     child.unref();
     return true;
   } catch {
     return false;
   }
+}
+
+/**
+ * Non-blocking HTTP GET JSON probe with strict timeout, returning `null` on offline/timeout/error.
+ * Used by `getStagedBusyCount` hooks across Desktop hosts (`P0001`, `P0006`, `P0010`).
+ */
+function fetchLocalJsonSafe(targetUrl, timeoutMs = 800) {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (val) => {
+      if (settled) return;
+      settled = true;
+      resolve(val);
+    };
+    try {
+      const req = http.get(targetUrl, { timeout: timeoutMs }, (res) => {
+        if (res.statusCode !== 200) {
+          res.resume();
+          return finish(null);
+        }
+        const chunks = [];
+        res.on("data", (c) => chunks.push(c));
+        res.on("end", () => {
+          try {
+            finish(JSON.parse(Buffer.concat(chunks).toString("utf8")));
+          } catch {
+            finish(null);
+          }
+        });
+      });
+      req.on("timeout", () => {
+        try {
+          req.destroy();
+        } catch {
+          /* ignore */
+        }
+        finish(null);
+      });
+      req.on("error", () => finish(null));
+    } catch {
+      finish(null);
+    }
+  });
+}
+
+function readDesktopJsonSafe(filePath) {
+  try {
+    if (!filePath || !fs.existsSync(filePath)) return null;
+    const parsed = JSON.parse(fs.readFileSync(filePath, "utf8"));
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function readDesktopAsarPackageVersion(asarPath) {
+  let fd = null;
+  try {
+    if (!asarPath || !rawFs.existsSync(asarPath)) return null;
+    fd = rawFs.openSync(asarPath, "r");
+    const lenBuf = Buffer.alloc(16);
+    if (rawFs.readSync(fd, lenBuf, 0, 16, 0) < 16) return null;
+    const headerSize = lenBuf.readUInt32LE(4);
+    const jsonLen = lenBuf.readUInt32LE(12);
+    if (!Number.isFinite(jsonLen) || jsonLen <= 0 || jsonLen > 32 * 1024 * 1024) return null;
+    const hdrBuf = Buffer.alloc(jsonLen);
+    if (rawFs.readSync(fd, hdrBuf, 0, jsonLen, 16) < jsonLen) return null;
+    const hdr = JSON.parse(hdrBuf.toString("utf8"));
+    const pkgMeta = hdr?.files?.["package.json"];
+    const size = Number(pkgMeta?.size || 0);
+    if (!Number.isFinite(size) || size <= 0 || size > 1024 * 1024) return null;
+    const pkgBuf = Buffer.alloc(size);
+    const dataOffset = 8 + headerSize + Number(pkgMeta.offset || 0);
+    if (rawFs.readSync(fd, pkgBuf, 0, size, dataOffset) < size) return null;
+    const pkg = JSON.parse(pkgBuf.toString("utf8"));
+    return typeof pkg?.version === "string" ? pkg.version.trim() : null;
+  } catch {
+    return null;
+  } finally {
+    if (fd !== null) {
+      try {
+        rawFs.closeSync(fd);
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+}
+
+function computeDesktopFileSha256(filePath) {
+  if (!filePath) return null;
+  let fd = null;
+  try {
+    if (!rawFs.existsSync(filePath)) return null;
+    const stat = rawFs.statSync(filePath);
+    const cacheKey = `${filePath}|${stat.mtimeMs}|${stat.size}`;
+    if (_desktopFileShaCache.has(cacheKey)) return _desktopFileShaCache.get(cacheKey);
+    const hash = crypto.createHash("sha256");
+    fd = rawFs.openSync(filePath, "r");
+    const chunk = Buffer.allocUnsafe(8 * 1024 * 1024);
+    let pos = 0;
+    while (pos < stat.size) {
+      const bytesRead = rawFs.readSync(fd, chunk, 0, Math.min(chunk.length, stat.size - pos), pos);
+      if (bytesRead <= 0) break;
+      hash.update(chunk.subarray(0, bytesRead));
+      pos += bytesRead;
+    }
+    const hex = hash.digest("hex");
+    if (_desktopFileShaCache.size > 24) _desktopFileShaCache.clear();
+    _desktopFileShaCache.set(cacheKey, hex);
+    return hex;
+  } catch {
+    return null;
+  } finally {
+    if (fd !== null) {
+      try {
+        rawFs.closeSync(fd);
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+}
+
+function verifyDesktopStagedAsarIntegrity(stagedAsar, minSizeBytes = MIN_VALID_STAGED_ASAR_BYTES) {
+  const metaPath = `${stagedAsar}.sha256.json`;
+  try {
+    if (!rawFs.existsSync(stagedAsar)) {
+      return { ok: false, reason: "no_staged_asar" };
+    }
+    const stat = rawFs.statSync(stagedAsar);
+    if (stat.size < minSizeBytes) {
+      return { ok: false, reason: "staged_too_small", size: stat.size };
+    }
+    const fd = rawFs.openSync(stagedAsar, "r");
+    let headerMagic = 0;
+    try {
+      const prefix = Buffer.alloc(16);
+      rawFs.readSync(fd, prefix, 0, 16, 0);
+      headerMagic = prefix.readUInt32LE(0);
+    } finally {
+      rawFs.closeSync(fd);
+    }
+    if (headerMagic !== 4) {
+      return { ok: false, reason: "invalid_asar_magic_header", headerMagic };
+    }
+    const computedSha256 = computeDesktopFileSha256(stagedAsar);
+    const meta = readDesktopJsonSafe(metaPath);
+    if (meta) {
+      if (Number(meta.size) > 0 && Number(meta.size) !== stat.size) {
+        return { ok: false, reason: "staged_size_mismatch", expected: Number(meta.size), actual: stat.size };
+      }
+      if (meta.sha256 && computedSha256 && String(meta.sha256).toLowerCase() !== computedSha256.toLowerCase()) {
+        return { ok: false, reason: "staged_sha256_mismatch", expected: meta.sha256, actual: computedSha256 };
+      }
+      return { ok: true, verifiedSha256: computedSha256, size: stat.size, version: meta.version || null };
+    }
+    return { ok: true, verifiedHeaderOnly: true, verifiedSha256: computedSha256, size: stat.size };
+  } catch (err) {
+    return { ok: false, reason: "verify_exception", error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+function resolveDesktopStagedResourcesDir(opts = {}) {
+  if (opts.resourcesDir) return String(opts.resourcesDir);
+  if (typeof process.resourcesPath === "string" && process.resourcesPath) {
+    try {
+      if (rawFs.existsSync(path.join(process.resourcesPath, "app.asar"))) {
+        return process.resourcesPath;
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+  if (opts.fallbackInstalledDirName) {
+    const localAppData = process.env.LOCALAPPDATA || path.join(os.homedir(), "AppData", "Local");
+    return path.join(localAppData, "Programs", opts.fallbackInstalledDirName, "resources");
+  }
+  return "";
+}
+
+/**
+ * Inspect `resources/app.asar` vs `resources/app.asar.staged` + `hot-patch/package.json`.
+ * Tracks both version deltas (`stagedVersion !== baseAsarVersion`) and same-version SHA-256 deltas
+ * (`stagedSameVersionHashDiff`) via `baseAsarSha256` recorded in `app.asar.staged.sha256.json`.
+ */
+function getDesktopStagedAsarStatus({
+  resourcesDir,
+  fallbackInstalledDirName = "",
+  nowMs = Date.now(),
+  earlyPendingMs = DEFAULT_STAGED_EARLY_PENDING_MS,
+  earlyIdlePendingMs = DEFAULT_STAGED_EARLY_IDLE_PENDING_MS,
+  maxPendingMs = DEFAULT_STAGED_MAX_PENDING_MS,
+  minStagedBytes = MIN_VALID_STAGED_ASAR_BYTES,
+  activeWorkCount = 0,
+  isWorker = false,
+  includeSameVersionHashDiff = false,
+} = {}) {
+  const resDir = resolveDesktopStagedResourcesDir({ resourcesDir, fallbackInstalledDirName });
+  if (!resDir) {
+    return {
+      resourcesDir: "",
+      baseAsarVersion: null,
+      hotPatchVersion: null,
+      stagedVersion: null,
+      stagedAt: null,
+      baseAsarSha256: null,
+      stagedSha256: null,
+      stagedExists: false,
+      stagedSize: 0,
+      stagedVersionDiffers: false,
+      stagedSameVersionHashDiff: false,
+      hasPendingStagedUpdate: false,
+      restartPendingForStagedAsar: false,
+      stagedPendingAgeMs: null,
+      stagedPendingEarly: false,
+      stagedPendingEarlyIdle: false,
+      stagedPendingExpired: false,
+      activeWorkCount: Number(activeWorkCount) || 0,
+      canSafeRestart: false,
+    };
+  }
+  const baseAsarPath = path.join(resDir, "app.asar");
+  const stagedAsarPath = path.join(resDir, "app.asar.staged");
+  const stagedMetaPath = `${stagedAsarPath}.sha256.json`;
+  const hotPatchPkgPath = path.join(resDir, "hot-patch", "package.json");
+
+  const baseAsarVersion = readDesktopAsarPackageVersion(baseAsarPath);
+  const hotPatchPkg = readDesktopJsonSafe(hotPatchPkgPath);
+  const hotPatchVersion = typeof hotPatchPkg?.version === "string" ? hotPatchPkg.version.trim() : null;
+  const stagedMeta = readDesktopJsonSafe(stagedMetaPath);
+
+  let stagedExists = false;
+  let stagedSize = 0;
+  let stagedMtimeMs = NaN;
+  try {
+    if (rawFs.existsSync(stagedAsarPath)) {
+      const st = rawFs.statSync(stagedAsarPath);
+      stagedExists = st.isFile() && st.size >= minStagedBytes;
+      stagedSize = st.size;
+      stagedMtimeMs = st.mtimeMs;
+    }
+  } catch {
+    stagedExists = false;
+  }
+
+  const stagedVersion =
+    (typeof stagedMeta?.version === "string" ? stagedMeta.version.trim() : null) ||
+    (stagedExists ? readDesktopAsarPackageVersion(stagedAsarPath) : null);
+  const stagedAt = typeof stagedMeta?.stagedAt === "string" ? stagedMeta.stagedAt : null;
+
+  const stagedVersionDiffers = Boolean(
+    stagedExists && stagedVersion && (!baseAsarVersion || baseAsarVersion !== stagedVersion),
+  );
+
+  let baseAsarSha256 =
+    typeof stagedMeta?.baseAsarSha256 === "string" && stagedMeta.baseAsarSha256
+      ? stagedMeta.baseAsarSha256.toLowerCase()
+      : null;
+  const stagedSha256 = stagedExists
+    ? (typeof stagedMeta?.sha256 === "string" && stagedMeta.sha256
+        ? stagedMeta.sha256.toLowerCase()
+        : computeDesktopFileSha256(stagedAsarPath))
+    : null;
+  if (!baseAsarSha256 && stagedExists && !stagedVersionDiffers && stagedSha256) {
+    baseAsarSha256 = computeDesktopFileSha256(baseAsarPath);
+  }
+
+  const stagedSameVersionHashDiff = Boolean(
+    stagedExists &&
+      !stagedVersionDiffers &&
+      baseAsarSha256 &&
+      stagedSha256 &&
+      baseAsarSha256 !== stagedSha256,
+  );
+  const hasPendingStagedUpdate = Boolean(stagedVersionDiffers || stagedSameVersionHashDiff);
+  const restartPendingForStagedAsar = Boolean(
+    stagedVersionDiffers || (includeSameVersionHashDiff && stagedSameVersionHashDiff),
+  );
+
+  let stagedPendingAgeMs = null;
+  if (hasPendingStagedUpdate) {
+    const metaTs = stagedAt ? Date.parse(stagedAt) : NaN;
+    const effectiveTs = Number.isFinite(metaTs) ? metaTs : stagedMtimeMs;
+    if (Number.isFinite(effectiveTs)) {
+      stagedPendingAgeMs = Math.max(0, nowMs - effectiveTs);
+    }
+  }
+
+  const busyCount = Math.max(0, Number(activeWorkCount) || 0);
+  const isIdle = busyCount === 0;
+  const stagedPendingEarly = Boolean(
+    restartPendingForStagedAsar && Number.isFinite(stagedPendingAgeMs) && stagedPendingAgeMs > earlyPendingMs,
+  );
+  const stagedPendingEarlyIdle = Boolean(
+    restartPendingForStagedAsar &&
+      isIdle &&
+      Number.isFinite(stagedPendingAgeMs) &&
+      stagedPendingAgeMs >= earlyIdlePendingMs,
+  );
+  const stagedPendingExpired = Boolean(
+    restartPendingForStagedAsar && Number.isFinite(stagedPendingAgeMs) && stagedPendingAgeMs > maxPendingMs,
+  );
+
+  return {
+    resourcesDir: resDir,
+    baseAsarVersion,
+    hotPatchVersion,
+    stagedVersion,
+    stagedAt,
+    baseAsarSha256,
+    stagedSha256,
+    stagedExists,
+    stagedSize,
+    stagedVersionDiffers,
+    stagedSameVersionHashDiff,
+    hasPendingStagedUpdate,
+    restartPendingForStagedAsar,
+    stagedPendingAgeMs,
+    stagedPendingEarly,
+    stagedPendingEarlyIdle,
+    stagedPendingExpired,
+    activeWorkCount: busyCount,
+    canSafeRestart: Boolean(restartPendingForStagedAsar && isIdle && !isWorker),
+  };
+}
+
+function buildStagedSwapAndRelaunchHelperSource({
+  parentPid,
+  stagedAsar,
+  targetAsar,
+  stagedMeta,
+  backupAsar,
+  exePath,
+  cliArgs = [],
+  minSizeBytes = MIN_VALID_STAGED_ASAR_BYTES,
+}) {
+  return `
+    const { spawn } = require("node:child_process");
+    const crypto = require("node:crypto");
+    const fs = require("node:fs");
+    const pid = ${Number(parentPid) || 0};
+    const s = ${JSON.stringify(stagedAsar)};
+    const t = ${JSON.stringify(targetAsar)};
+    const m = ${JSON.stringify(stagedMeta)};
+    const b = ${JSON.stringify(backupAsar)};
+    const relaunchTarget = ${JSON.stringify(exePath)};
+    const relaunchArgs = ${JSON.stringify(Array.isArray(cliArgs) ? cliArgs : [])};
+    function pause(ms) {
+      try { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); } catch {}
+    }
+    function isParentAlive() {
+      if (!pid || pid <= 0) return false;
+      try { process.kill(pid, 0); return true; } catch (e) { return e && e.code === "EPERM"; }
+    }
+    for (let w = 0; w < 60 && isParentAlive(); w += 1) {
+      pause(300);
+    }
+    pause(350);
+    let swapped = !fs.existsSync(s);
+    if (!swapped) {
+      try {
+        const st = fs.statSync(s);
+        if (st.size < ${Number(minSizeBytes) || MIN_VALID_STAGED_ASAR_BYTES}) {
+          fs.unlinkSync(s);
+          if (fs.existsSync(m)) fs.unlinkSync(m);
+          process.exit(0);
+        }
+        const fd = fs.openSync(s, "r");
+        try {
+          const hdr = Buffer.alloc(16);
+          fs.readSync(fd, hdr, 0, 16, 0);
+          if (hdr.readUInt32LE(0) !== 4) {
+            fs.closeSync(fd);
+            fs.unlinkSync(s);
+            if (fs.existsSync(m)) fs.unlinkSync(m);
+            process.exit(0);
+          }
+          if (fs.existsSync(m)) {
+            const meta = JSON.parse(fs.readFileSync(m, "utf8"));
+            const hash = crypto.createHash("sha256");
+            const buf = Buffer.allocUnsafe(8 * 1024 * 1024);
+            let pos = 0;
+            while (pos < st.size) {
+              const n = fs.readSync(fd, buf, 0, Math.min(buf.length, st.size - pos), pos);
+              if (n <= 0) break;
+              hash.update(buf.subarray(0, n));
+              pos += n;
+            }
+            const digest = hash.digest("hex");
+            if ((meta.size && Number(meta.size) !== st.size) || (meta.sha256 && digest !== String(meta.sha256).toLowerCase())) {
+              fs.closeSync(fd);
+              fs.unlinkSync(s);
+              fs.unlinkSync(m);
+              process.exit(0);
+            }
+          }
+        } finally {
+          try { fs.closeSync(fd); } catch {}
+        }
+      } catch {
+        process.exit(0);
+      }
+      for (let i = 0; i < 25; i += 1) {
+        try {
+          if (!fs.existsSync(s)) { swapped = true; break; }
+          try { if (fs.existsSync(t)) { fs.chmodSync(t, 0o666); fs.copyFileSync(t, b); } } catch {}
+          fs.copyFileSync(s, t);
+          try { fs.chmodSync(t, 0o444); } catch {}
+          fs.unlinkSync(s);
+          try { if (fs.existsSync(m)) fs.unlinkSync(m); } catch {}
+          swapped = true;
+          break;
+        } catch {
+          pause(400);
+        }
+      }
+    }
+    if (swapped && relaunchTarget && fs.existsSync(relaunchTarget)) {
+      try {
+        const guiChild = spawn(relaunchTarget, relaunchArgs, {
+          detached: true,
+          stdio: "ignore",
+          windowsHide: true,
+        });
+        guiChild.unref();
+      } catch {}
+    }
+    process.exit(0);
+  `;
+}
+
+function resolveDesktopSwapRunnerExe(opts = {}) {
+  const candidates = [
+    opts.nodewExe || "E:\\Dev\\.tools\\nodew.exe",
+    opts.nodeCuiExe || "E:\\Dev\\.tools\\node-v22\\node.exe",
+    opts.fallbackExe || "",
+  ].filter(Boolean);
+  for (const c of candidates) {
+    try {
+      if (fs.existsSync(c)) return c;
+    } catch {
+      /* ignore */
+    }
+  }
+  return "";
+}
+
+function scheduleDesktopStagedAsarSwapAndRelaunch(opts = {}) {
+  const resourcesDir = resolveDesktopStagedResourcesDir(opts);
+  if (!resourcesDir) return { scheduled: false, reason: "no_resources_dir" };
+  const stagedAsar = path.join(resourcesDir, "app.asar.staged");
+  const targetAsar = path.join(resourcesDir, "app.asar");
+  const stagedMeta = `${stagedAsar}.sha256.json`;
+  const backupAsar = path.join(resourcesDir, "app.asar.prev");
+  const exePath =
+    opts.exePath ||
+    (typeof process.execPath === "string" && /\.exe$/i.test(process.execPath) && !/[\\/]electron\.exe$/i.test(process.execPath)
+      ? process.execPath
+      : "");
+  if (!rawFs.existsSync(stagedAsar) || !rawFs.existsSync(targetAsar)) {
+    return { scheduled: false, reason: "missing_asar_or_staged" };
+  }
+  const runnerExe = resolveDesktopSwapRunnerExe(opts);
+  if (!runnerExe) {
+    return { scheduled: false, reason: "no_node_runner_found" };
+  }
+  const inline = buildStagedSwapAndRelaunchHelperSource({
+    parentPid: opts.parentPid ?? process.pid,
+    stagedAsar,
+    targetAsar,
+    stagedMeta,
+    backupAsar,
+    exePath,
+    cliArgs: opts.cliArgs || [],
+    minSizeBytes: opts.minSizeBytes ?? MIN_VALID_STAGED_ASAR_BYTES,
+  });
+  const spawnFn = opts.spawnFn || spawn;
+  const isCuiNode = /(?:^|[\\/])node\.exe$/i.test(runnerExe);
+  const child = spawnFn(runnerExe, ["-e", inline], {
+    cwd: fs.existsSync(path.dirname(runnerExe)) ? path.dirname(runnerExe) : undefined,
+    detached: process.platform !== "win32" || !isCuiNode,
+    stdio: "ignore",
+    windowsHide: true,
+    env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
+  });
+  if (typeof child?.on === "function") child.on("error", () => {});
+  if (typeof child?.unref === "function") child.unref();
+  return { scheduled: true, runnerExe, exePath, resourcesDir };
+}
+
+function executeDesktopStagedAsarRestart({
+  app,
+  resourcesDir,
+  activeWorkCount = 0,
+  force = false,
+  includeSameVersionHashDiff = false,
+  allowSameVersionHashDiff = true,
+  minStagedBytes = MIN_VALID_STAGED_ASAR_BYTES,
+  onBeforeQuit = null,
+} = {}) {
+  const status = getDesktopStagedAsarStatus({
+    resourcesDir,
+    activeWorkCount,
+    minStagedBytes,
+    includeSameVersionHashDiff: Boolean(includeSameVersionHashDiff || allowSameVersionHashDiff),
+  });
+  if (!status.hasPendingStagedUpdate || (!status.stagedVersionDiffers && !allowSameVersionHashDiff)) {
+    return {
+      ok: false,
+      statusCode: 409,
+      error: "no_staged_asar_pending",
+      message: "Base app.asar is already up to date.",
+      status,
+    };
+  }
+  if (status.activeWorkCount > 0 && !force) {
+    return {
+      ok: false,
+      statusCode: 409,
+      error: "active_work_present",
+      activeWorkCount: status.activeWorkCount,
+      message: `Cannot restart while ${status.activeWorkCount} task(s) are active.`,
+      status,
+    };
+  }
+  const check = verifyDesktopStagedAsarIntegrity(path.join(status.resourcesDir, "app.asar.staged"), minStagedBytes);
+  if (!check.ok) {
+    return {
+      ok: false,
+      statusCode: 409,
+      error: check.reason || "staged_asar_integrity_failed",
+      message: "Staged app.asar failed integrity verification.",
+      check,
+    };
+  }
+  const scheduled = scheduleDesktopStagedAsarSwapAndRelaunch({
+    parentPid: process.pid,
+    resourcesDir: status.resourcesDir,
+  });
+  if (!scheduled.scheduled) {
+    return {
+      ok: false,
+      statusCode: 500,
+      error: scheduled.reason || "swap_relaunch_schedule_failed",
+      scheduled,
+    };
+  }
+  try {
+    onBeforeQuit?.();
+  } catch {
+    /* ignore */
+  }
+  try {
+    app?.releaseSingleInstanceLock?.();
+  } catch {
+    /* ignore */
+  }
+  setTimeout(() => {
+    try {
+      app?.exit?.(0);
+    } catch {
+      /* ignore */
+    }
+    process.exit(0);
+  }, 180);
+  return {
+    ok: true,
+    statusCode: 200,
+    restarting: true,
+    fromVersion: status.baseAsarVersion,
+    toVersion: status.stagedVersion,
+    stagedSameVersionHashDiff: status.stagedSameVersionHashDiff,
+    scheduled,
+  };
 }
 
 const UNPACKED_HEAL_EXTENSIONS = new Set([".js", ".cjs", ".mjs", ".py", ".json", ".html", ".css"]);
@@ -1300,6 +2215,9 @@ function createDesktopHotReloadControlBridge(opts = {}) {
 
   function writeControlRecord() {
     if (!controlFile || !boundPort) return;
+    if (app && typeof app.hasSingleInstanceLock === "function" && !app.hasSingleInstanceLock()) {
+      return;
+    }
     try {
       fs.mkdirSync(path.dirname(controlFile), { recursive: true });
       const tmp = `${controlFile}.${process.pid}.${Date.now()}.tmp`;
@@ -1393,6 +2311,7 @@ function createDesktopHotReloadControlBridge(opts = {}) {
 
     let uiReloaded = 0;
     const version = resolveDesktopProductVersion(app, { electronDir });
+    const versionUpdatedAt = resolveDesktopProductVersionUpdatedAt(app, { electronDir });
     if (body.reloadUi !== false) {
       const wins = (typeof getWindows === "function" ? getWindows() : []) || [];
       const targetIndex =
@@ -1416,13 +2335,12 @@ function createDesktopHotReloadControlBridge(opts = {}) {
             win.webContents.reloadIgnoringCache();
           }
           uiReloaded += 1;
-          if (version) {
-            win.webContents
-              .executeJavaScript(
-                `window.__HUB_ELECTRON_VERSION__ = ${JSON.stringify(version)}; window.dispatchEvent(new Event("hub:electron-dev-ready"));`,
-                true,
-              )
-              .catch(() => {});
+          if (version || versionUpdatedAt) {
+            const injectParts = [];
+            if (version) injectParts.push(`window.__HUB_ELECTRON_VERSION__ = ${JSON.stringify(version)};`);
+            if (versionUpdatedAt) injectParts.push(`window.__HUB_ELECTRON_VERSION_AT__ = ${JSON.stringify(versionUpdatedAt)};`);
+            injectParts.push('window.dispatchEvent(new Event("hub:electron-dev-ready"));');
+            win.webContents.executeJavaScript(injectParts.join(" "), true).catch(() => {});
           }
         } catch {
           /* ignore individual window reload error */
@@ -1471,6 +2389,7 @@ function createDesktopHotReloadControlBridge(opts = {}) {
       code: String(code || "").toUpperCase(),
       pid: process.pid,
       version,
+      ...(versionUpdatedAt ? { versionUpdatedAt } : {}),
       hotPatchRoot: moduleReload.hotPatchRoot || null,
       evictedCount: moduleReload.evictedCount || 0,
       evicted: moduleReload.evicted || [],
@@ -1506,6 +2425,37 @@ function createDesktopHotReloadControlBridge(opts = {}) {
             body = {};
           }
           const reqPath = (req.url || "/").split("?")[0];
+          if (req.method === "GET" && reqPath === "/staged-asar") {
+            const busyCount =
+              typeof opts.getStagedBusyCount === "function"
+                ? await Promise.resolve(opts.getStagedBusyCount()).catch(() => 0)
+                : 0;
+            const status = getDesktopStagedAsarStatus({
+              activeWorkCount: Number(busyCount) || 0,
+              includeSameVersionHashDiff: Boolean(opts.includeSameVersionHashDiff),
+            });
+            res.writeHead(200, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ ok: true, code: String(code || "").toUpperCase(), ...status }));
+            return;
+          }
+          if (req.method === "POST" && reqPath === "/restart-staged") {
+            const busyCount =
+              typeof opts.getStagedBusyCount === "function"
+                ? await Promise.resolve(opts.getStagedBusyCount()).catch(() => 0)
+                : 0;
+            const result = executeDesktopStagedAsarRestart({
+              app,
+              activeWorkCount: Number(busyCount) || 0,
+              force: Boolean(body?.force),
+              includeSameVersionHashDiff: Boolean(opts.includeSameVersionHashDiff),
+              allowSameVersionHashDiff: body?.allowSameVersionHashDiff !== false,
+              onBeforeQuit: typeof opts.onBeforeQuit === "function" ? opts.onBeforeQuit : null,
+            });
+            if (result.ok) removeControlRecord();
+            res.writeHead(result.statusCode || (result.ok ? 200 : 409), { "Content-Type": "application/json" });
+            res.end(JSON.stringify(result));
+            return;
+          }
           if (req.method === "POST" && reqPath === "/hot-reload") {
             try {
               const result = await handleHotReload(body);
@@ -1672,6 +2622,51 @@ function registerDesktopChildProcessCrashRecovery(app, opts = {}) {
   return true;
 }
 
+function parseWindowsRegRunEntries(stdout) {
+  const entries = [];
+  for (const rawLine of String(stdout || "").split(/\r?\n/)) {
+    const m = rawLine.match(/^\s+([^\r\n]+?)\s+REG_(?:SZ|EXPAND_SZ)\s+(.+?)\s*$/);
+    if (!m) continue;
+    entries.push({ name: m[1].trim(), value: m[2].trim() });
+  }
+  return entries;
+}
+
+function findStaleRunEntryNamesForExecutable(entries, { exeName = "", execPath = "", appId = "" } = {}) {
+  const toDelete = new Set();
+  const exeLower = String(exeName || "").trim().toLowerCase();
+  const normTarget = execPath ? path.win32.normalize(String(execPath)).toLowerCase() : "";
+  const keepNameLower = appId ? String(appId).trim().toLowerCase() : "";
+
+  for (const entry of entries || []) {
+    const name = String(entry?.name || "").trim();
+    const val = String(entry?.value || "").trim();
+    if (!name) continue;
+    const nameLower = name.toLowerCase();
+    if (nameLower === "electron.app.electron") {
+      toDelete.add(name);
+      continue;
+    }
+    if (!exeLower || !val.toLowerCase().includes(exeLower)) continue;
+    if (/[\\/]dist-desktop[\\/]win-unpacked[\\/]/i.test(val)) {
+      toDelete.add(name);
+      continue;
+    }
+    const pathMatch = val.match(/^"([^"]+)"/) || val.match(/^([^\r\n"]+?\.exe)\b/i);
+    if (pathMatch && normTarget) {
+      const entryExeNorm = path.win32.normalize(pathMatch[1]).toLowerCase();
+      if (entryExeNorm !== normTarget) {
+        toDelete.add(name);
+        continue;
+      }
+      if (keepNameLower && nameLower !== keepNameLower) {
+        toDelete.add(name);
+      }
+    }
+  }
+  return Array.from(toDelete);
+}
+
 function applyDesktopLoginItemSafely(app, opts = {}) {
   const {
     openAtLogin = false,
@@ -1679,7 +2674,10 @@ function applyDesktopLoginItemSafely(app, opts = {}) {
     isDevIsolated = false,
     isDevLane = false,
     execPath = process.execPath || "",
+    appId = "",
     cleanupStaleElectronRunEntry = true,
+    regQueryRunner = null,
+    regDeleteRunner = null,
   } = opts;
   const isUnpackedBuild = /[\\/]dist-desktop[\\/]win-unpacked[\\/]/i.test(String(execPath || ""));
   if (
@@ -1691,17 +2689,41 @@ function applyDesktopLoginItemSafely(app, opts = {}) {
     isDevLane ||
     isUnpackedBuild
   ) {
-    return { openAtLogin: Boolean(openAtLogin), applied: false };
+    return { openAtLogin: Boolean(openAtLogin), applied: false, removedEntries: [] };
   }
-  if (cleanupStaleElectronRunEntry && process.platform === "win32") {
+  const removedEntries = [];
+  if (cleanupStaleElectronRunEntry && (process.platform === "win32" || regQueryRunner || regDeleteRunner)) {
+    const runKey = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+    const delFn =
+      typeof regDeleteRunner === "function"
+        ? regDeleteRunner
+        : (valName) =>
+            spawnSync("reg", ["delete", runKey, "/v", valName, "/f"], {
+              windowsHide: true,
+              stdio: "ignore",
+            });
     try {
-      spawnSync(
-        "reg",
-        ["delete", "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run", "/v", "electron.app.Electron", "/f"],
-        { windowsHide: true, stdio: "ignore" },
-      );
+      const queryOut =
+        typeof regQueryRunner === "function"
+          ? regQueryRunner(runKey)
+          : spawnSync("reg", ["query", runKey], { encoding: "utf8", windowsHide: true, timeout: 3000 }).stdout || "";
+      const entries = parseWindowsRegRunEntries(queryOut);
+      const exeName = path.basename(String(execPath || ""));
+      const targets = findStaleRunEntryNamesForExecutable(entries, { exeName, execPath, appId });
+      for (const name of targets) {
+        try {
+          delFn(name);
+          removedEntries.push(name);
+        } catch {
+          /* ignore */
+        }
+      }
     } catch {
-      /* ignore */
+      try {
+        delFn("electron.app.Electron");
+      } catch {
+        /* ignore */
+      }
     }
   }
   app.setLoginItemSettings({
@@ -1709,14 +2731,17 @@ function applyDesktopLoginItemSafely(app, opts = {}) {
     path: execPath,
     args: Array.isArray(args) ? args : openAtLogin ? ["--hidden"] : [],
   });
-  return { openAtLogin: Boolean(openAtLogin), applied: true };
+  return { openAtLogin: Boolean(openAtLogin), applied: true, removedEntries };
 }
 
 module.exports = {
+  resolveDesktopPreloadWindowsHidePath,
+  ensureDesktopWindowsHideGuard,
   compareSemver,
   parseLatestYml,
   hasPackagedAppUpdateYml,
   resolveDesktopProductVersion,
+  resolveDesktopProductVersionUpdatedAt,
   resolveLocalDistIndexHtml,
   promoteStagedHotPatchDist,
   buildPackagedHostNodeEnv,
@@ -1725,9 +2750,22 @@ module.exports = {
   healCorruptUnpackedFilesSync,
   scheduleStagedAsarSwapOnQuit,
   bindStagedAsarSwapOnWillQuit,
+  fetchLocalJsonSafe,
+  readDesktopAsarPackageVersion,
+  computeDesktopFileSha256,
+  verifyDesktopStagedAsarIntegrity,
+  getDesktopStagedAsarStatus,
+  scheduleDesktopStagedAsarSwapAndRelaunch,
+  executeDesktopStagedAsarRestart,
   registerDesktopChildProcessCrashRecovery,
   createDesktopHotReloadControlBridge,
   createDesktopUpdaterIpcController,
   createPreloadUpdateBridge,
+  createPreloadHubAuthBridge: (...args) => require("./hub-auth-relay.cjs").createPreloadHubAuthBridge(...args),
+  diagnoseHubNetwork: (...args) => require("./hub-auth-relay.cjs").diagnoseHubNetwork(...args),
+  registerHubAuthRelayIpc: (...args) => require("./hub-auth-relay.cjs").registerHubAuthRelayIpc(...args),
+  relayHubAuthRequest: (...args) => require("./hub-auth-relay.cjs").relayHubAuthRequest(...args),
+  parseWindowsRegRunEntries,
+  findStaleRunEntryNamesForExecutable,
   applyDesktopLoginItemSafely,
 };

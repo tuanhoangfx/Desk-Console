@@ -21,7 +21,8 @@ const rawFs = (() => {
   }
 })();
 const asarInspectCache = new Map();
-let quotaCache = { ts: 0, ideConsoleDir: "", byEmail: new Map(), currentEmail: "" };
+let quotaCache = { ts: 0, ideConsoleDir: "", flowSig: "", byEmail: new Map(), currentEmail: "" };
+let flowStateCache = { filePath: "", sig: "", byEmail: new Map() };
 
 export const DEFAULT_THEME_MOD_CONFIG = Object.freeze({
   enabled: true,
@@ -181,6 +182,10 @@ export function getAntigravityThemeModStatus(opts = {}) {
     .reverse()
     .map((v) => patcher.inspectVersion(v, runningSet, sxsRoot));
   const { exists, configPath, config } = readAntigravityThemeModConfig(opts);
+  const hookContract =
+    typeof patcher.validateElectronHookContract === "function"
+      ? patcher.validateElectronHookContract()
+      : { ok: true };
   return {
     ok: true,
     sxsRoot,
@@ -188,6 +193,7 @@ export function getAntigravityThemeModStatus(opts = {}) {
     settingsExists: exists,
     config,
     presets: BUILTIN_THEME_MOD_PRESETS,
+    hookContract,
     versions,
   };
 }
@@ -204,8 +210,14 @@ export function getAntigravityThemeModQuickSnapshot({ runningVersions = [], forc
       byVersion: {},
       patchedCount: 0,
       totalCount: 0,
+      hookContractOk: true,
+      hookContractError: null,
     };
   }
+  const hookContract =
+    typeof patcher.validateElectronHookContract === "function"
+      ? patcher.validateElectronHookContract()
+      : { ok: true };
   const runningSet = new Set(
     (runningVersions || []).map((v) => {
       const s = String(v || "").trim();
@@ -255,6 +267,8 @@ export function getAntigravityThemeModQuickSnapshot({ runningVersions = [], forc
     byVersion,
     patchedCount,
     totalCount: allVers.length,
+    hookContractOk: Boolean(hookContract?.ok ?? true),
+    hookContractError: hookContract?.ok === false ? hookContract.error || "Invalid electron-hook.cjs contract" : null,
   };
 }
 
@@ -377,9 +391,20 @@ function summarizeAccountQuotaRecord(detail) {
     parsedCredits.find((c) => c.amount > 0) ||
     parsedCredits[0] ||
     null;
-  const aiCredits = preferredCredit ? preferredCredit.amount : null;
   const rawLimit = Number(q?.ai_credits_limit ?? q?.credits_limit);
-  const aiCreditsLimit = Number.isFinite(rawLimit) && rawLimit > 0 ? rawLimit : null;
+  const isLegacyPromptStub =
+    Boolean(q?.credits_synced_at) &&
+    q?.credits_source !== "google_one_ai" &&
+    Number(rawLimit) === 50000 &&
+    preferredCredit?.amount === 500;
+  const effectiveCredits = isLegacyPromptStub ? [] : parsedCredits;
+  const aiCredits = isLegacyPromptStub ? null : preferredCredit ? preferredCredit.amount : null;
+  const aiCreditsLimit =
+    Number.isFinite(rawLimit) &&
+    rawLimit > 0 &&
+    !(Number(rawLimit) === 50000 && Boolean(q?.credits_synced_at) && q?.credits_source !== "google_one_ai")
+      ? rawLimit
+      : null;
   const creditsLabel =
     aiCredits != null
       ? aiCreditsLimit != null
@@ -387,13 +412,32 @@ function summarizeAccountQuotaRecord(detail) {
         : `${aiCredits.toLocaleString("en-US")} credits`
       : "";
 
+  const rawFlow = Number(q?.flow_credits);
+  const diskFlowCredits = Number.isFinite(rawFlow) && q?.flow_credits != null ? Math.max(0, Math.round(rawFlow)) : null;
+  const rawFlowLimit = Number(q?.flow_credits_limit);
+  const diskFlowCreditsLimit =
+    diskFlowCredits != null && Number.isFinite(rawFlowLimit) && rawFlowLimit > 0
+      ? Math.max(diskFlowCredits, Math.round(rawFlowLimit))
+      : null;
+  const diskFlowCreditsLabel =
+    diskFlowCredits != null
+      ? diskFlowCreditsLimit != null
+        ? `${diskFlowCredits.toLocaleString("en-US")} / ${diskFlowCreditsLimit.toLocaleString("en-US")}`
+        : `${diskFlowCredits.toLocaleString("en-US")} credits`
+      : "";
+  const diskFlowProbedAt = String(q?.flow_probed_at || "").trim();
+
   return {
     email: String(detail?.email || "").trim().toLowerCase(),
     tierLabel: resolveHighestTierLabel(q?.subscription_tier, q?.paid_tier, q?.user_tier, q?.tier_id, q?.plan_name),
     aiCredits,
     aiCreditsLimit,
     creditsLabel,
-    credits: parsedCredits,
+    credits: effectiveCredits,
+    flowCredits: diskFlowCredits,
+    flowCreditsLimit: diskFlowCreditsLimit,
+    flowCreditsLabel: diskFlowCreditsLabel,
+    flowProbedAt: diskFlowProbedAt,
     geminiPct,
     claudePct,
     lowestPct,
@@ -478,12 +522,83 @@ function encodeIdeConsoleAccountJson(payload, keyBuf, shouldEncrypt) {
   });
 }
 
+function canonicalGoogleEmailKey(rawEmail) {
+  const clean = String(rawEmail || "").trim().toLowerCase();
+  const at = clean.indexOf("@");
+  if (at <= 0) return clean;
+  let local = clean.slice(0, at);
+  let domain = clean.slice(at + 1);
+  if (domain === "googlemail.com") domain = "gmail.com";
+  if (domain === "gmail.com") {
+    const plusIdx = local.indexOf("+");
+    if (plusIdx >= 0) local = local.slice(0, plusIdx);
+    local = local.replace(/\./g, "");
+  }
+  return `${local}@${domain}`;
+}
+
+function readIdeConsoleFlowQuotaByEmailMap(ideConsoleDir) {
+  const statePath = path.join(ideConsoleDir, "ide-console-state.json");
+  try {
+    if (!fs.existsSync(statePath)) return new Map();
+    const st = rawFs.statSync(statePath);
+    const sig = `${st.mtimeMs}:${st.size}`;
+    if (flowStateCache.filePath === statePath && flowStateCache.sig === sig) {
+      return flowStateCache.byEmail;
+    }
+    const parsed = JSON.parse(fs.readFileSync(statePath, "utf8"));
+    const accounts = Array.isArray(parsed?.accounts) ? parsed.accounts : [];
+    const byEmail = new Map();
+    for (const acc of accounts) {
+      const em = String(acc?.email || "").trim().toLowerCase();
+      if (!em || acc?.veo3Credits == null || !Number.isFinite(Number(acc.veo3Credits))) continue;
+      const flowCredits = Math.max(0, Math.round(Number(acc.veo3Credits)));
+      const rawLimit = Number(acc?.veo3CreditsLimit);
+      const flowCreditsLimit =
+        Number.isFinite(rawLimit) && rawLimit > 0 ? Math.max(flowCredits, Math.round(rawLimit)) : null;
+      const flowCreditsLabel =
+        flowCreditsLimit != null
+          ? `${flowCredits.toLocaleString("en-US")} / ${flowCreditsLimit.toLocaleString("en-US")}`
+          : `${flowCredits.toLocaleString("en-US")} credits`;
+      const entry = {
+        flowCredits,
+        flowCreditsLimit,
+        flowCreditsLabel,
+        flowProbedAt: String(acc?.veo3ProbedAt || "").trim(),
+      };
+      byEmail.set(em, entry);
+      const canon = canonicalGoogleEmailKey(em);
+      if (canon && canon !== em && !byEmail.has(canon)) {
+        byEmail.set(canon, entry);
+      }
+    }
+    flowStateCache = { filePath: statePath, sig, byEmail };
+    return byEmail;
+  } catch {
+    return new Map();
+  }
+}
+
+export function getIdeConsoleStateSig(ideConsoleDir = null) {
+  const resolvedDir = ideConsoleDir || path.join(resolveRealHomeDir(), ".ide_console");
+  const statePath = path.join(resolvedDir, "ide-console-state.json");
+  try {
+    if (!fs.existsSync(statePath)) return "";
+    const st = rawFs.statSync(statePath);
+    return `${st.mtimeMs}:${st.size}`;
+  } catch {
+    return "";
+  }
+}
+
 export function readIdeConsoleQuotaByEmailMap(opts = {}) {
   const ideConsoleDir = opts.ideConsoleDir || path.join(resolveRealHomeDir(), ".ide_console");
+  const curFlowSig = getIdeConsoleStateSig(ideConsoleDir);
   const now = Date.now();
   if (
     !opts.forceRefresh &&
     quotaCache.ideConsoleDir === ideConsoleDir &&
+    quotaCache.flowSig === curFlowSig &&
     now - quotaCache.ts < 15_000 &&
     quotaCache.byEmail.size > 0
   ) {
@@ -494,6 +609,7 @@ export function readIdeConsoleQuotaByEmailMap(opts = {}) {
   }
 
   const byEmail = new Map();
+  const flowByEmail = readIdeConsoleFlowQuotaByEmailMap(ideConsoleDir);
   let currentEmail = "";
   try {
     const curPath = path.join(ideConsoleDir, "current_account.json");
@@ -527,7 +643,29 @@ export function readIdeConsoleQuotaByEmailMap(opts = {}) {
           const parsed = readIdeConsoleAccountJson(detPath, keyBuf);
           if (!parsed?.data) continue;
           const summary = summarizeAccountQuotaRecord(parsed.data);
-          if (summary) byEmail.set(em, summary);
+          if (summary) {
+            const stateFlow = flowByEmail.get(em) || flowByEmail.get(canonicalGoogleEmailKey(em)) || null;
+            const diskTs = summary.flowProbedAt ? Date.parse(summary.flowProbedAt) || 0 : 0;
+            const stateTs = stateFlow?.flowProbedAt ? Date.parse(stateFlow.flowProbedAt) || 0 : 0;
+            const pickedFlow =
+              stateFlow && (summary.flowCredits == null || stateTs >= diskTs)
+                ? stateFlow
+                : summary.flowCredits != null
+                  ? {
+                      flowCredits: summary.flowCredits,
+                      flowCreditsLimit: summary.flowCreditsLimit,
+                      flowCreditsLabel: summary.flowCreditsLabel,
+                      flowProbedAt: summary.flowProbedAt,
+                    }
+                  : null;
+            byEmail.set(em, {
+              ...summary,
+              flowCredits: pickedFlow?.flowCredits ?? null,
+              flowCreditsLimit: pickedFlow?.flowCreditsLimit ?? null,
+              flowCreditsLabel: pickedFlow?.flowCreditsLabel || "",
+              flowProbedAt: pickedFlow?.flowProbedAt || "",
+            });
+          }
         } catch {
           /* skip malformed or undecryptable detail */
         }
@@ -538,13 +676,14 @@ export function readIdeConsoleQuotaByEmailMap(opts = {}) {
   }
 
   if (!opts.emails) {
-    quotaCache = { ts: now, ideConsoleDir, byEmail, currentEmail };
+    quotaCache = { ts: now, ideConsoleDir, flowSig: curFlowSig, byEmail, currentEmail };
   }
   return { byEmail, currentEmail };
 }
 
 export function getAntigravityQuotaForTarget({ version = "", email = "", sxsRoot = null, ideConsoleDir = null } = {}) {
   const { sxsRoot: defaultSxsRoot } = resolvePaths({ ...(sxsRoot ? { sxsRoot } : {}) });
+  const resolvedIdeDir = ideConsoleDir || path.join(resolveRealHomeDir(), ".ide_console");
   let resolvedEmail = String(email || "").trim().toLowerCase();
   let boundTier = "";
   const verClean = String(version || "").trim().replace(/^v/i, "");
@@ -561,15 +700,31 @@ export function getAntigravityQuotaForTarget({ version = "", email = "", sxsRoot
     }
   }
   const { byEmail, currentEmail } = readIdeConsoleQuotaByEmailMap({
-    ...(ideConsoleDir ? { ideConsoleDir } : {}),
+    ideConsoleDir: resolvedIdeDir,
   });
+  const flowByEmail = readIdeConsoleFlowQuotaByEmailMap(resolvedIdeDir);
   const targetEmail = resolvedEmail || currentEmail;
   const hit = targetEmail ? byEmail.get(targetEmail) || null : null;
+  const flowHit =
+    hit?.flowCredits != null
+      ? {
+          flowCredits: hit.flowCredits,
+          flowCreditsLimit: hit.flowCreditsLimit,
+          flowCreditsLabel: hit.flowCreditsLabel,
+          flowProbedAt: hit.flowProbedAt,
+        }
+      : targetEmail
+        ? flowByEmail.get(targetEmail) || flowByEmail.get(canonicalGoogleEmailKey(targetEmail)) || null
+        : null;
   if (!hit) {
     return {
       ok: false,
       email: targetEmail || "",
       tierLabel: boundTier || "",
+      flowCredits: flowHit?.flowCredits ?? null,
+      flowCreditsLimit: flowHit?.flowCreditsLimit ?? null,
+      flowCreditsLabel: flowHit?.flowCreditsLabel || "",
+      flowProbedAt: flowHit?.flowProbedAt || "",
       groups: [],
       error: "quota_not_cached",
     };
@@ -583,6 +738,10 @@ export function getAntigravityQuotaForTarget({ version = "", email = "", sxsRoot
     aiCreditsLimit: hit.aiCreditsLimit ?? null,
     creditsLabel: hit.creditsLabel || "",
     credits: hit.credits || [],
+    flowCredits: flowHit?.flowCredits ?? null,
+    flowCreditsLimit: flowHit?.flowCreditsLimit ?? null,
+    flowCreditsLabel: flowHit?.flowCreditsLabel || "",
+    flowProbedAt: flowHit?.flowProbedAt || "",
     geminiPct: hit.geminiPct,
     claudePct: hit.claudePct,
     resetTime: hit.resetTime,
@@ -605,10 +764,19 @@ export function syncIdeConsoleAccountCredits({
   aiCreditsLimit = null,
   credits = [],
   tierLabel = "",
+  creditsSource = "",
   ideConsoleDir = null,
 } = {}) {
   const target = String(email || "").trim().toLowerCase();
   if (!target) return { ok: false, error: "missing_email" };
+  const incomingSource = String(creditsSource || "").trim();
+  if (
+    incomingSource !== "google_one_ai" &&
+    Number(aiCredits) === 500 &&
+    Number(aiCreditsLimit) === 50000
+  ) {
+    return { ok: true, updated: false, email: target, ignoredLegacyStub: true };
+  }
   const dir = ideConsoleDir || path.join(resolveRealHomeDir(), ".ide_console");
   const idxPath = path.join(dir, "accounts.json");
   if (!fs.existsSync(idxPath)) return { ok: false, error: "accounts_index_missing" };
@@ -642,20 +810,31 @@ export function syncIdeConsoleAccountCredits({
         ? Number(aiCreditsLimit)
         : null;
     const prevLimit = Number(prevQuota.ai_credits_limit || 0) || null;
+    const prevCreditsLimit = Number(prevQuota.credits_limit || 0) || null;
+    const shouldClearLimit = numLimit == null && (prevLimit != null || prevCreditsLimit != null);
     let nextSubTier = prevQuota.subscription_tier || "";
     const normalizedIncomingTier = /ultra/i.test(tierLabel) ? "g1-ultra-tier" : /pro/i.test(tierLabel) ? "g1-pro-tier" : "";
     if (normalizedIncomingTier && tierRank(tierLabel) > tierRank(resolveHighestTierLabel(prevQuota.subscription_tier, prevQuota.paid_tier, prevQuota.tier_id))) {
       nextSubTier = normalizedIncomingTier;
     }
+    const nextSource = incomingSource || prevQuota.credits_source || "google_one_ai";
     const changed =
       (incomingList.length > 0 && prevCreditsJson !== nextCreditsJson) ||
       (numLimit != null && prevLimit !== numLimit) ||
+      shouldClearLimit ||
+      prevQuota.credits_source !== nextSource ||
       (nextSubTier && nextSubTier !== prevQuota.subscription_tier);
     if (!changed) {
       return { ok: true, updated: false, email: target };
     }
     if (incomingList.length > 0) prevQuota.credits = incomingList;
-    if (numLimit != null) prevQuota.ai_credits_limit = numLimit;
+    if (numLimit != null) {
+      prevQuota.ai_credits_limit = numLimit;
+    } else {
+      delete prevQuota.ai_credits_limit;
+      delete prevQuota.credits_limit;
+    }
+    prevQuota.credits_source = nextSource;
     if (nextSubTier) prevQuota.subscription_tier = nextSubTier;
     prevQuota.credits_synced_at = Math.floor(Date.now() / 1000);
     det.quota = prevQuota;
@@ -667,6 +846,99 @@ export function syncIdeConsoleAccountCredits({
   } catch (err) {
     return { ok: false, error: err?.message || String(err) };
   }
+}
+
+export function purgeLegacyPromptCreditStubs({ ideConsoleDir = null } = {}) {
+  const dir = ideConsoleDir || path.join(resolveRealHomeDir(), ".ide_console");
+  const idxPath = path.join(dir, "accounts.json");
+  const accDir = path.join(dir, "accounts");
+  if (!fs.existsSync(idxPath) || !fs.existsSync(accDir)) {
+    return { ok: true, scanned: 0, cleaned: 0, emails: [] };
+  }
+  const keyBuf = readIdeConsoleStorageKey(dir);
+  const idx = JSON.parse(fs.readFileSync(idxPath, "utf8"));
+  const accounts = Array.isArray(idx?.accounts) ? idx.accounts : [];
+  let scanned = 0;
+  let cleaned = 0;
+  const cleanedEmails = [];
+  for (const acc of accounts) {
+    if (!acc?.id) continue;
+    const detPath = path.join(accDir, `${acc.id}.json`);
+    if (!fs.existsSync(detPath)) continue;
+    scanned += 1;
+    try {
+      const parsed = readIdeConsoleAccountJson(detPath, keyBuf);
+      if (!parsed?.data) continue;
+      const det = parsed.data;
+      const q = det.quota && typeof det.quota === "object" ? { ...det.quota } : null;
+      if (!q || q.credits_source === "google_one_ai") continue;
+      const hasLegacyLimit = Number(q.ai_credits_limit) === 50000 || Number(q.credits_limit) === 50000;
+      const creds = Array.isArray(q.credits) ? q.credits : [];
+      const isStub500 =
+        creds.length === 1 &&
+        Number(creds[0]?.credit_amount ?? creds[0]?.creditAmount) === 500 &&
+        Number(q.ai_credits_limit) === 50000 &&
+        Boolean(q.credits_synced_at);
+      if (!hasLegacyLimit && !isStub500) continue;
+      if (isStub500) {
+        delete q.credits;
+        delete q.credits_synced_at;
+      }
+      if (Number(q.ai_credits_limit) === 50000) delete q.ai_credits_limit;
+      if (Number(q.credits_limit) === 50000) delete q.credits_limit;
+      det.quota = q;
+      const tmpPath = `${detPath}.${process.pid}.${Date.now()}.tmp`;
+      fs.writeFileSync(tmpPath, encodeIdeConsoleAccountJson(det, keyBuf, parsed.encrypted), "utf8");
+      fs.renameSync(tmpPath, detPath);
+      cleaned += 1;
+      cleanedEmails.push(String(acc.email || det.email || acc.id).toLowerCase());
+    } catch {
+      /* skip undecryptable or malformed detail */
+    }
+  }
+  if (cleaned > 0) {
+    quotaCache = { ts: 0, ideConsoleDir: "", byEmail: new Map(), currentEmail: "" };
+  }
+  return { ok: true, scanned, cleaned, emails: cleanedEmails };
+}
+
+export function ensureLegacyPromptCreditStubsPurgedOnce({
+  ideConsoleDir = null,
+  dataRootDir = null,
+  markerPath = null,
+} = {}) {
+  const resolvedMarker =
+    markerPath ||
+    (dataRootDir
+      ? path.join(dataRootDir, "legacy-prompt-credits-purged.v1.json")
+      : path.join(os.tmpdir(), "p0001-legacy-prompt-credits-purged.v1.json"));
+  try {
+    if (fs.existsSync(resolvedMarker)) {
+      return { ok: true, skipped: true, reason: "already_purged", markerPath: resolvedMarker };
+    }
+    const res = purgeLegacyPromptCreditStubs({ ideConsoleDir });
+    fs.mkdirSync(path.dirname(resolvedMarker), { recursive: true });
+    const tmpPath = `${resolvedMarker}.${process.pid}.${Date.now()}.tmp`;
+    fs.writeFileSync(
+      tmpPath,
+      `${JSON.stringify({
+        version: 1,
+        purgedAt: new Date().toISOString(),
+        scanned: res.scanned,
+        cleaned: res.cleaned,
+      })}\n`,
+      "utf8",
+    );
+    fs.renameSync(tmpPath, resolvedMarker);
+    return { ok: true, skipped: false, markerPath: resolvedMarker, ...res };
+  } catch (err) {
+    return { ok: false, error: err?.message || String(err), markerPath: resolvedMarker };
+  }
+}
+
+export function invalidateAntigravityQuotaCache() {
+  quotaCache = { ts: 0, ideConsoleDir: "", byEmail: new Map(), currentEmail: "" };
+  flowStateCache = { filePath: "", sig: "", byEmail: new Map() };
 }
 
 export function ensureClosedSxsPatchedIfEnabled(opts = {}) {

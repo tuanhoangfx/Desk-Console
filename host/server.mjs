@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import "./preload-windows-hide-boot.mjs";
 /**
  * P0001 Desk Console — Unified Local & Cloud Host (Clips · Runners · Tasks · PC Optimizer · Folder Sync Jobs & Drives).
  * Listens on 127.0.0.1:6010 (and compat :6009 when available).
@@ -202,6 +203,11 @@ import {
 
 const require = createRequire(import.meta.url);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const _p0001Root = path.resolve(__dirname, "..");
+const _p0001BootedAtMs = Date.now();
+const _p0001FreshnessPath = path.resolve(_p0001Root, "../scripts/lib/dev-worker-freshness.cjs");
+const _p0001FreshnessMod = fs.existsSync(_p0001FreshnessPath) ? require(_p0001FreshnessPath) : null;
+const P0001_API_SIGNATURE = _p0001FreshnessMod?.computeFilesSignature?.(_p0001Root, ["host/server.mjs"]) || null;
 
 let armedHwnd = "";
 
@@ -706,8 +712,18 @@ function normalizeCronTaskStatus(rawStatus, lastResult) {
   const s = String(rawStatus || "").trim();
   if (/disabled/i.test(s)) return "Disabled";
   if (/running/i.test(s)) return "Running";
-  const res = String(lastResult ?? "0").trim();
-  if (res && res !== "0" && res !== "267009" && res !== "267011" && res !== "0x41303") {
+  const res = String(lastResult ?? "0").trim().toLowerCase();
+  if (
+    res &&
+    res !== "0" &&
+    res !== "267009" &&
+    res !== "267011" &&
+    res !== "0x41303" &&
+    res !== "2147946720" &&
+    res !== "0x800710e0" &&
+    res !== "1073807364" &&
+    res !== "0x40010004"
+  ) {
     return "Failed";
   }
   return "Active";
@@ -1548,6 +1564,16 @@ async function handle(req, res) {
   if (devUi) {
     res.writeHead(302, { Location: devUi, "Cache-Control": "no-store" });
     res.end();
+    return;
+  }
+
+  if (
+    _p0001FreshnessMod?.maybeHandleDevWorkerMetaRoute?.(req, res, {
+      port: PORT,
+      bootedAtMs: _p0001BootedAtMs,
+      apiSignature: P0001_API_SIGNATURE,
+    })
+  ) {
     return;
   }
 
@@ -3225,8 +3251,25 @@ if (isMain) {
   }
   const server = createServer();
   server.listen(PORT, HOST, () => {
+    if (process.env.DESK_DEV_ISOLATED !== "1" && _p0001FreshnessMod?.writeWorkerPortState) {
+      try {
+        _p0001FreshnessMod.writeWorkerPortState(path.join(_p0001Root, ".dev-host-worker.state.json"), {
+          port: PORT,
+          primaryPort: 6010,
+          fallback: PORT !== 6010,
+          pid: process.pid,
+          apiSignature: P0001_API_SIGNATURE,
+          updatedAt: new Date().toISOString(),
+        });
+      } catch {
+        /* non-fatal state write */
+      }
+    }
     console.log(`[desk-host] http://${HOST}:${PORT} (desk=${dataRoot()} · sync=${DATA_ROOT})`);
     startClipboardWatch();
+    void loadAntigravityThemeMod()
+      .then((m) => m.ensureLegacyPromptCreditStubsPurgedOnce?.({ dataRootDir: dataRoot() }))
+      .catch(() => undefined);
     void getManagedAppsSnapshot({ includeReleases: false }).catch(() => undefined);
     startAutoPcMaintenanceWatch();
     startCustomDaemonCronTimer();
@@ -3251,23 +3294,39 @@ if (isMain) {
     const runAgVaultAutoSyncIfEnabled = async () => {
       try {
         const cronState = readDaemonCronState();
-        if (cronState["Daemon-Antigravity-Vault-Sync"]?.enabled === false) return;
+        const vaultCronCfg = cronState["Daemon-Antigravity-Vault-Sync"] || {};
+        if (vaultCronCfg.enabled === false) return;
         const probe = await syncAntigravityVaultIfDue({
           force: false,
           intervalMs: AG_VAULT_SYNC_INTERVAL_MS,
           unpackLatestCount: 3,
           triggerDriveSyncFn: triggerIdeVaultDriveJobSync,
         });
-        if (!probe?.skipped) {
+        let cursorAutoRes = null;
+        if (vaultCronCfg.autoUpgradeCursorWhenIdle === true) {
+          cursorAutoRes = await runManagedAppAction("upgrade-cursor", {
+            onlyIfIdle: true,
+            silent: true,
+          }).catch(() => null);
+        }
+        if (!probe?.skipped || cursorAutoRes?.upgraded) {
           const nowIso = new Date().toISOString();
-          const prevEntry = cronState["Daemon-Antigravity-Vault-Sync"] || {};
+          const latestCron = readDaemonCronState();
+          const prevEntry = latestCron["Daemon-Antigravity-Vault-Sync"] || {};
           const prevLogs = Array.isArray(prevEntry.activityLog) ? prevEntry.activityLog : [];
           const smAdded = Array.isArray(probe?.startMenuVersions) ? probe.startMenuVersions : [];
           const tilesAdded = Array.isArray(probe?.startTilesPinned) ? probe.startTilesPinned : [];
           const curNew = Array.isArray(probe?.cursorDownloaded) ? probe.cursorDownloaded : [];
+          const codexNew = Array.isArray(probe?.codexDownloaded) ? probe.codexDownloaded : [];
+          const claudeNew = Array.isArray(probe?.claudeCodeDownloaded) ? probe.claudeCodeDownloaded : [];
+          const chkOk = probe?.checksumVerification ? probe.checksumVerification.ok : true;
           const summary = [
             `auto · dl=${probe?.downloadedCount ?? 0}`,
             curNew.length > 0 ? `cursor=+${curNew.join(",")}` : "",
+            codexNew.length > 0 ? `codex=+${codexNew.join(",")}` : "",
+            claudeNew.length > 0 ? `claude=+${claudeNew.join(",")}` : "",
+            probe?.checksumVerification ? `sha256=${chkOk ? "ok" : "err"}` : "",
+            cursorAutoRes?.upgraded && cursorAutoRes?.targetVersion ? `cursorUpgraded=v${cursorAutoRes.targetVersion}` : "",
             tilesAdded.length > 0 ? `StartTiles=+${tilesAdded.join(",")}` : smAdded.length > 0 ? `StartMenu=+${smAdded.join(",")}` : "",
           ]
             .filter(Boolean)

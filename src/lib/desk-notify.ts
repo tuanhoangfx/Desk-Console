@@ -1,8 +1,10 @@
 import type { DesktopAuthBootTelemetry } from "@tool-workspace/hub-identity";
 import {
   buildHubDesktopAuthNotifyAlert,
+  buildHubStagedAsarNotifyAlert,
   type HubNotifyAlert,
   type HubNotifyPanelProps,
+  type HubStagedAsarStatus,
 } from "@tool-workspace/hub-ui";
 
 export const DESK_NOTIFY_CHANGE = "p0001-desk-notify-change";
@@ -36,8 +38,16 @@ export type DeskHealth = {
   error?: string;
 };
 
-export function buildDeskNotifyProps(health: DeskHealth | null): HubNotifyPanelProps {
+export function buildDeskNotifyProps(
+  health: DeskHealth | null,
+  stagedAsar?: HubStagedAsarStatus | null,
+): HubNotifyPanelProps {
   const alerts: HubNotifyAlert[] = readDeskActionAlerts();
+
+  const stagedAlert = buildHubStagedAsarNotifyAlert(stagedAsar, {
+    busyUnitLabel: "active job(s)",
+  });
+  if (stagedAlert) alerts.push(stagedAlert);
 
   if (health && health.ok === false) {
     alerts.unshift({

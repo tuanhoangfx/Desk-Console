@@ -7,6 +7,7 @@
  * Lanes: DESKTOP_SMOKE_LANE=smoke|dev|prod (prodExe optional — Desk may be win-unpacked only).
  */
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { hubSignIn, readDevLoginCredentials, walkSidebarNav } from "../../../scripts/lib/desktop-cdp-session.mjs";
@@ -83,6 +84,38 @@ export default async function run({ session, rec, sleep }) {
     Boolean(optRes?.ok && rpc?.ok),
     rpc ? `servers=${rpc.serversFound} synced=${rpc.serversSynced} deleted=${rpc.syncedDeleted}` : optRes?.error || "failed",
   );
+
+  let hookCheckOk = false;
+  let hookCheckDetail = "";
+  try {
+    const reqCjs = createRequire(import.meta.url);
+    const hookPath = path.resolve(productRoot, "..", "scripts", "antigravity-theme-mod", "electron-hook.cjs");
+    const hookMod = reqCjs(hookPath);
+    const omitted = hookMod.extractAiCreditsInfo({
+      userTier: { availableCredits: [{ creditType: "GOOGLE_ONE_AI", minimumCreditAmountForUsage: "50" }] },
+      planStatus: { availablePromptCredits: 500, planInfo: { monthlyPromptCredits: 50000 } },
+    });
+    const paid = hookMod.extractAiCreditsInfo({
+      paidTier: { availableCredits: [{ creditType: "GOOGLE_ONE_AI", creditAmount: "24320" }] },
+      planStatus: { availablePromptCredits: 500, planInfo: { monthlyPromptCredits: 50000 } },
+    });
+    const absent = hookMod.extractAiCreditsInfo({
+      planStatus: { availablePromptCredits: 500, planInfo: { monthlyPromptCredits: 50000 } },
+    });
+    hookCheckOk =
+      typeof hookMod.initMain === "function" &&
+      omitted.aiCredits === 0 &&
+      omitted.aiCreditsLimit === null &&
+      omitted.creditsSource === "google_one_ai" &&
+      paid.aiCredits === 24320 &&
+      paid.aiCreditsLimit === null &&
+      absent.aiCredits === null &&
+      absent.aiCreditsLimit === null;
+    hookCheckDetail = `omitted=${omitted.aiCredits} paid=${paid.aiCredits} absent=${absent.aiCredits}`;
+  } catch (err) {
+    hookCheckDetail = err?.message || String(err);
+  }
+  rec.check("antigravity electron-hook AI Credits contract", hookCheckOk, hookCheckDetail);
 
   const exceptions = rec.rendererErrors().filter((e) => e.kind === "exception");
   rec.check("no renderer exceptions", exceptions.length === 0, exceptions[0]?.text?.slice(0, 160) || "");

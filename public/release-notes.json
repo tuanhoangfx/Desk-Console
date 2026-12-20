@@ -1,184 +1,184 @@
 {
-  "generatedAt": "2026-11-29T03:00:05.918Z",
+  "generatedAt": "2026-12-15T16:46:34.038Z",
   "entries": [
     {
-      "version": "3.1.312",
-      "date": "2026-11-29",
-      "at": "2026-11-29T09:51:00+07:00",
-      "title": "Use shared applyDesktopLoginItemSafely + windowsHide gate",
+      "version": "3.1.333",
+      "date": "2026-12-15",
+      "at": "2026-12-15T23:46:00+07:00",
+      "title": "Use toolRequire in P0001 vite.config.ts and sync live hot-reload clock",
       "bullets": [
-        "Delegate applyLoginItem to applyDesktopLoginItemSafely in desktop-host-kit.cjs and pass verify-desktop-exe-ssot windowsHide gate"
+        "Replace bare require with toolRequire in P0001 vite.config.ts so ESM Vite builds cleanly under desktop:hot-patch, and sync desktop-host-kit + console-version-meta live version clock."
       ],
       "kind": "improve",
-      "userTitle": "Use shared apply Desktop Login Item Safely + windows Hide gate",
+      "userTitle": "Use tool Require in P0001 and sync live hot-reload clock",
       "userSummary": "",
       "userHighlights": [
-        "Delegate apply Login Item to apply Desktop Login Item Safely in and pass verify-desktop-exe-ssot…"
+        "Replace bare require with tool Require in P0001 so ESM Vite builds cleanly under desktop:hot-patc…"
       ]
     },
     {
-      "version": "3.1.311",
-      "date": "2026-11-28",
-      "at": "2026-11-28T18:53:00+07:00",
-      "title": "Guard applyLoginItem on Dev/unpacked + NUL self-heal kit",
+      "version": "3.1.332",
+      "date": "2026-12-15",
+      "at": "2026-12-15T11:56:00+07:00",
+      "title": "Exempt active stealth-ephemeral-host from 3m untracked headless reaper",
       "bullets": [
-        "Prevent dist-desktop/win-unpacked from overwriting HKCU Run Prod path and sync healCorruptTreeFilesSync/healCorruptUnpackedFilesSync in desktop-host-kit"
+        "Added isActiveStealthEphemeralHostProcess in host/pc-optimizer.mjs so active stealth-ephemeral-host Chrome instances with live daemon PID and valid lease are not killed as 3m untracked headless orphans."
       ],
       "kind": "improve",
-      "userTitle": "Guard apply Login Item on Dev unpacked + NUL self-heal kit",
+      "userTitle": "Exempt active stealth-ephemeral-host from 3m untracked headless reaper",
       "userSummary": "",
       "userHighlights": [
-        "Prevent dist-desktop win-unpacked from overwriting HKCU Run Prod path and sync heal Corrupt Tree…"
+        "Added is Active Stealth Ephemeral Host Process in so active stealth-ephemeral-host Chrome instanc…"
       ]
     },
     {
-      "version": "3.1.310",
-      "date": "2026-11-28",
-      "at": "2026-11-28T18:21:00+07:00",
-      "title": "Default /api/clips to lightweight summary + compact brand-icons",
+      "version": "3.1.331",
+      "date": "2026-12-15",
+      "at": "2026-12-15T01:18:00+07:00",
+      "title": "Hot-reload farm-supervisor.cjs on mtime change in P0001 host",
       "bullets": [
-        "Omit inline base64 imageDataUrl and truncate >2KB text on GET /api/clips by default (12.7MB -> <150KB) with /api/clips/:id/image URLs and on-demand full clip fetch in ClipDetailModal; sync compressed brand-icons"
+        "Prevent P0001 (:6010) pc-optimizer.mjs from overwriting farm-supervisor.json with stale in-memory DEFAULT_FARM_JOBS after updates."
       ],
       "kind": "improve",
-      "userTitle": "Default api clips to lightweight summary + compact brand-icons",
+      "userTitle": "Hot-reload on mtime change in P0001 host",
       "userSummary": "",
       "userHighlights": [
-        "Omit inline base64 image Data Url and truncate >2 KB text on GET api clips by default with api cl…"
+        "Prevent P0001 from overwriting farm-supervisor.json with stale in-memory DEFAULT FARM JOBS after…"
       ]
     },
     {
-      "version": "3.1.309",
-      "date": "2026-11-28",
-      "at": "2026-11-28T18:09:00+07:00",
-      "title": "Repair unpacked ASAR boot & optimize P0001 tab LRU/polling to match P0010",
+      "version": "3.1.330",
+      "date": "2026-12-09",
+      "at": "2026-12-09T19:32:00+07:00",
+      "title": "Shared Dev Worker Freshness & Packaged Guard",
       "bullets": [
-        "Remove 7-tab pinned override in useHubVisitedTabsLru, pass tabActive to DashboardScreen/CronScreen/JobsScreen, apply HUB_VISITED_INACTIVE_STYLE, share TabHeaderActions health poll, and guard pre-boot uncaughtException"
+        "Wire /api/dev-worker-meta and ensureDevWorkerWithFallback into P0001 host/ensure-dev/vite.config with fs.existsSync packaged Electron guard"
       ],
       "kind": "improve",
-      "userTitle": "Repair unpacked ASAR boot & optimize P0001 tab LRU polling to match P…",
+      "userTitle": "Shared Dev Worker Freshness & Packaged Guard",
       "userSummary": "",
       "userHighlights": [
-        "Remove 7-tab pinned override in use Hub Visited Tabs Lru, pass tab Active to Dashboard Screen Cro…"
+        "Wire api dev-worker-meta and ensure Dev Worker With Fallback into P0001 host ensure-dev vite.conf…"
       ]
     },
     {
-      "version": "3.1.308",
-      "date": "2026-11-28",
-      "at": "2026-11-28T18:09:00+07:00",
-      "title": "Eliminate Zalo remote-ops PowerShell Terminal flash & add host crash backoff",
+      "version": "3.1.329",
+      "date": "2026-12-09",
+      "at": "2026-12-09T02:20:00+07:00",
+      "title": "Wire live /api/jobs active-work probe into staged-asar Restart lock",
       "bullets": [
-        "Wrap cross-user runas PowerShell calls with conhost.exe --headless, persist Zalo daemon cooldown/cache metadata with fsync durability to prevent post-reboot 5-profile scan storms, and add exponential respawn backoff in electron/main.cjs."
+        "Wire getDeskStagedBusyCount via fetchLocalJsonSafe against /api/jobs into both desktop-updater and control bridge so Restart locks safely while jobs run"
       ],
       "kind": "improve",
-      "userTitle": "Eliminate Zalo remote-ops Power Shell Terminal flash & add host crash…",
+      "userTitle": "Wire live api jobs active-work probe into staged-asar Restart lock",
       "userSummary": "",
       "userHighlights": [
-        "Wrap cross-user runas Power Shell calls with conhost.exe --headless, persist Zalo daemon cooldown…"
+        "Wire get Desk Staged Busy Count via fetch Local Json Safe against api jobs into both desktop-upda…"
       ]
     },
     {
-      "version": "3.1.307",
-      "date": "2026-11-28",
-      "at": "2026-11-28T17:02:00+07:00",
-      "title": "Assemble retry, titlebar cleanup & gutter SSOT",
+      "version": "3.1.328",
+      "date": "2026-12-08",
+      "at": "2026-12-08T16:31:00+07:00",
+      "title": "Use shared desktopHubFetch 401 token recovery and powerMonitor resume sync",
       "bullets": [
-        "Added EPERM/EBUSY rmSyncWithRetry fallback to assemble-unpacked, synced desktop-app-menu (no header version pill) and hot-patch-loader fix"
+        "Migrate P0001 API client to desktopHubFetch and sync desktop-host-kit powerMonitor resume broadcast"
       ],
       "kind": "improve",
-      "userTitle": "Assemble retry, titlebar cleanup & gutter shared UI",
+      "userTitle": "Use shared desktop Hub Fetch 401 token recovery and power Monitor res…",
       "userSummary": "",
       "userHighlights": [
-        "Added EPERM EBUSY rm Sync With Retry fallback to assemble-unpacked, synced desktop-app-menu and h…"
+        "Migrate P0001 API client to desktop Hub Fetch and sync desktop-host-kit power Monitor resume broa…"
       ]
     },
     {
-      "version": "3.1.306",
-      "date": "2026-11-28",
-      "at": "2026-11-28T15:06:00+07:00",
-      "title": "Upgrade HubTooltip SSOT across modal/table/pager controls",
+      "version": "3.1.327",
+      "date": "2026-12-08",
+      "at": "2026-12-08T12:24:00+07:00",
+      "title": "Sync hub-desktop-host-kit hubAuth:diagnose and safe autoInstallOnAppQuit",
       "bullets": [
-        "Pick up full HubTooltip SSOT from packages/hub-ui and repackage desktop NSIS + win-unpacked"
+        "Sync updated hub-auth-relay.cjs (hubAuth:diagnose) and desktop-host-kit.cjs (canAutoInstallOnQuit) into P0001 with Auth gate update + diagnostics UI."
       ],
       "kind": "improve",
-      "userTitle": "Upgrade Hub Tooltip shared UI across modal table pager controls",
+      "userTitle": "Sync hub-desktop-host-kit hub Auth:diagnose and safe auto Install On…",
       "userSummary": "",
       "userHighlights": [
-        "Pick up full Hub Tooltip shared UI from packages hub-ui and repackage desktop NSIS + win-unpacked"
+        "Sync updated and into P0001 with Auth gate update + diagnostics UI."
       ]
     },
     {
-      "version": "3.1.305",
-      "date": "2026-11-28",
-      "at": "2026-11-28T06:45:00+07:00",
-      "title": "Lock V1 sidebar collapse icon & HubTooltip SSOT chrome",
+      "version": "3.1.326",
+      "date": "2026-12-08",
+      "at": "2026-12-08T00:54:00+07:00",
+      "title": "Adopt shared hub-auth-relay from @dev/hub-desktop-host-kit",
       "bullets": [
-        "Pick up HubSidebarCollapseGlyph V1 Panel Dock Frame and HubTooltip portal SSOT across header/toolbar controls"
+        "Sync hub-auth-relay.cjs + desktop-host-kit.cjs into P0001 and expose hubDesktopAuth IPC relay in preload.cjs for auto-failover via mountHubApp()."
       ],
       "kind": "improve",
-      "userTitle": "Lock V1 sidebar collapse icon & Hub Tooltip shared UI chrome",
+      "userTitle": "Adopt shared hub-auth-relay from @dev hub-desktop-host-kit",
       "userSummary": "",
       "userHighlights": [
-        "Pick up Hub Sidebar Collapse Glyph V1 Panel Dock Frame and Hub Tooltip portal shared UI across he…"
+        "Sync + into P0001 and expose hub Desktop Auth IPC relay in for auto-failover via mount Hub App ."
       ]
     },
     {
-      "version": "3.1.304",
-      "date": "2026-11-28",
-      "at": "2026-11-28T06:21:00+07:00",
-      "title": "Decrypt AES-GCM ide_console envelopes & fix split-head-gate P0001 target",
+      "version": "3.1.325",
+      "date": "2026-12-07",
+      "at": "2026-12-07T23:43:00+07:00",
+      "title": "Embed preload-windows-hide V2 in desktop-host-kit and host server boot",
       "bullets": [
-        "Support encrypted AES-256-GCM ~/.ide_console account envelopes + real homedir resolution in P0001 theme-mod & electron-hook, and update hub-directory-split-head-gate P0001 target to Desk Console :5180"
+        "Auto-install preload-windows-hide V2 in @dev/hub-desktop-host-kit and host/server.mjs boot so all child CLI spawns inherit CREATE_NO_WINDOW before ESM bindings initialize."
       ],
       "kind": "improve",
-      "userTitle": "Decrypt AES-GCM ide console envelopes & fix split-head-gate P0001 target",
+      "userTitle": "Embed preload-windows-hide V2 in desktop-host-kit and host server boot",
       "userSummary": "",
       "userHighlights": [
-        "Support encrypted AES-256-GCM ~ .ide console account envelopes + real homedir resolution in P0001…"
+        "Auto-install preload-windows-hide V2 in @dev hub-desktop-host-kit and boot so all child CLI spawn…"
       ]
     },
     {
-      "version": "3.1.303",
-      "date": "2026-11-28",
-      "at": "2026-11-28T06:18:00+07:00",
-      "title": "NoAsar Lock Fix, Zalo Old-Build Prune & Closed Browser Caches",
+      "version": "3.1.324",
+      "date": "2026-12-07",
+      "at": "2026-12-07T13:43:00+07:00",
+      "title": "Mobile detail modal SSOT standardization & PNG brand icon conversion",
       "bullets": [
-        "Wrap app.asar fs access in process.noAsar=true to prevent Desk Console Electron handles from locking old Zalo builds, prune <latestVersion folders across all stopped instances including Primary, and add closed-app Chromium cache cleanup for Chrome/CocCoc/Discord"
+        "Synced hub-mobile.css compact/split/scroll modal SSOT, cleaned per-tool modal overrides and custom overlays, and ensured all 803 mirrored brand-icons are genuine PNG bytes."
       ],
-      "kind": "fix",
-      "userTitle": "No Asar Lock Fix, Zalo Old-Build Prune & Closed Browser Caches",
+      "kind": "improve",
+      "userTitle": "Mobile detail modal shared UI standardization & PNG brand icon conver…",
       "userSummary": "",
       "userHighlights": [
-        "Wrap app.asar fs access in process.no Asar=true to prevent Desk Console Electron handles from loc…"
+        "Synced compact split scroll modal shared UI, cleaned per-tool modal overrides and custom overlays…"
       ]
     },
     {
-      "version": "3.1.302",
-      "date": "2026-11-28",
-      "at": "2026-11-28T05:49:00+07:00",
-      "title": "Stabilize end-user host port test & harden native dialog opacity",
+      "version": "3.1.323",
+      "date": "2026-12-05",
+      "at": "2026-12-05T15:29:00+07:00",
+      "title": "Allow 6 parallel heavy farm daemons in pc-optimizer",
       "bullets": [
-        "Use ephemeral free port in desk-host end-user boot test and strengthen opaque native dialog CSS isolation in theme-mod.css"
+        "Replace 20m 1-slot heavy preemption with MAX_CONCURRENT_HEAVY_FARM_JOBS=6 and 60s boot grace while preserving boot stagger and respawn cooldown; synced hot-patch."
       ],
       "kind": "improve",
-      "userTitle": "Stabilize end-user host port test & harden native dialog opacity",
+      "userTitle": "Allow 6 parallel heavy farm daemons in pc-optimizer",
       "userSummary": "",
       "userHighlights": [
-        "Use ephemeral free port in desk-host end-user boot test and strengthen opaque native dialog CSS i…"
+        "Replace 20m 1-slot heavy preemption with MAX CONCURRENT HEAVY FARM JOBS=6 and 60s boot grace whil…"
       ]
     },
     {
-      "version": "3.1.301",
-      "date": "2026-11-28",
-      "at": "2026-11-28T05:43:00+07:00",
-      "title": "Auto >1.5GB Zalo Offload & C: PC Cache Maintenance",
+      "version": "3.1.322",
+      "date": "2026-12-05",
+      "at": "2026-12-05T15:00:00+07:00",
+      "title": "Protect active wireproxy ports and worker locks in pc-optimizer",
       "bullets": [
-        "Add offloadZaloDataIfDue (>1.5GB) to Daemon-Zalo-Fleet-Sync, upgrade cleanZaloDataCache cross-user execution via runZaloRemotePsScriptAsync, and extend runNightlyDeepMaintenance to safely purge stale C: dev/updater/shader caches"
+        "Exempt all pool manifests and active browser proxy ports from ephemeral wireproxy cleanup, add claude-onboard-matrix to sequential heavy queue, and use resolveKnownJobPid fallback."
       ],
       "kind": "improve",
-      "userTitle": "Auto >1.5 GB Zalo Offload & C: PC Cache Maintenance",
+      "userTitle": "Protect active wireproxy ports and worker locks in pc-optimizer",
       "userSummary": "",
       "userHighlights": [
-        "Add offload Zalo Data If Due to Daemon-Zalo-Fleet-Sync, upgrade clean Zalo Data Cache cross-user…"
+        "Exempt all pool manifests and active browser proxy ports from ephemeral wireproxy cleanup, add cl…"
       ]
     }
   ]

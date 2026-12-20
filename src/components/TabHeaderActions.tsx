@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { HubHeaderOpsPanels } from "@tool-workspace/hub-ui";
+import { HubHeaderOpsPanels, HubStagedAsarChip, type HubStagedAsarStatus } from "@tool-workspace/hub-ui";
 import { deskApi } from "../lib/api";
 import { DESK_NOTIFY_CHANGE, buildDeskNotifyProps, type DeskHealth } from "../lib/desk-notify";
 import { DeskSettings } from "./DeskSettings";
@@ -55,6 +55,7 @@ export function TabHeaderActions() {
     getSharedDeskHealthSnapshot,
   );
   const [notifyTick, setNotifyTick] = useState(0);
+  const [stagedAsar, setStagedAsar] = useState<HubStagedAsarStatus | null>(null);
 
   useEffect(() => {
     const sync = () => setNotifyTick((n) => n + 1);
@@ -64,8 +65,17 @@ export function TabHeaderActions() {
 
   const notify = useMemo(() => {
     void notifyTick;
-    return buildDeskNotifyProps(health);
-  }, [health, notifyTick]);
+    return buildDeskNotifyProps(health, stagedAsar);
+  }, [health, notifyTick, stagedAsar]);
 
-  return <HubHeaderOpsPanels notify={notify} log={{ variant: "tab" }} trailing={<DeskSettings />} />;
+  return (
+    <span className="inline-flex min-w-0 items-center gap-2">
+      <HubStagedAsarChip
+        productName="Desk Console"
+        busyUnitLabel="active job(s)"
+        onStatusChange={setStagedAsar}
+      />
+      <HubHeaderOpsPanels notify={notify} log={{ variant: "tab" }} trailing={<DeskSettings />} />
+    </span>
+  );
 }

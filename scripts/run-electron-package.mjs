@@ -12,7 +12,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { launchInteractiveTrayApp } from "../../scripts/lib/agent-inline-kit.mjs";
 import { listProcessesNative, terminatePidNative } from "../../scripts/lib/win-native-proc-net.mjs";
+import asarSyncGuard from "../../scripts/lib/electron-asar-sync-guard.cjs";
 import { stagePackagedOAuthClient } from "./lib/stage-oauth-client.mjs";
+
+const { verifyElectronLibFreshness, verifyPackagedDistPresent } = asarSyncGuard;
 
 const rawRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const root = typeof fs.realpathSync?.native === "function" ? fs.realpathSync.native(rawRoot) : fs.realpathSync(rawRoot);
@@ -189,7 +192,22 @@ if (skipSign) {
   console.log("run-electron-package: Authenticode enabled (DESKTOP_RELEASE_SIGN≠0)");
 }
 if (outDir) ebArgs.push(`-c.directories.output=${outDir}`);
-if (prepackaged) ebArgs.push("--prepackaged", prepackaged);
+if (prepackaged) {
+  const libCheck = verifyElectronLibFreshness({ projectDir: root, unpackedDir: prepackaged });
+  const distCheck = verifyPackagedDistPresent({ projectDir: root, unpackedDir: prepackaged });
+  if (!libCheck.ok || !distCheck.ok) {
+    const why = !libCheck.ok
+      ? `stale electron/lib (${libCheck.staleFiles.slice(0, 3).map((f) => f.rel).join(", ")})`
+      : distCheck.reason;
+    console.warn(`run-electron-package: --prepackaged ${prepackaged} needs refresh (${why}) — running assemble-unpacked`);
+    const refresh = spawnSync(process.execPath, [path.join(root, "scripts", "assemble-unpacked.mjs"), "--out", prepackaged], {
+      cwd: root,
+      stdio: "inherit",
+    });
+    if (refresh.status !== 0) process.exit(refresh.status ?? 1);
+  }
+  ebArgs.push("--prepackaged", prepackaged);
+}
 
 const fallback = path.join(root, outDir || "dist-desktop", "win-unpacked");
 const renameRetryPreload = path.resolve(root, "..", "scripts", "lib", "win-rename-retry.cjs").replace(/\\/g, "/");

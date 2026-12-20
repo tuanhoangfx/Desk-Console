@@ -1,19 +1,19 @@
 {
   "schemaVersion": 1,
-  "label": "v3.1.310-stable",
-  "version": "3.1.310",
-  "gitCommit": "e33548ee25c1ec6bcef85c9cf36f8813aa828386",
-  "gitTag": "v3.1.310-stable",
+  "label": "v3.1.312-stable",
+  "version": "3.1.312",
+  "gitCommit": null,
+  "gitTag": "v3.1.312-stable",
   "productType": "Desktop",
   "backup": {
     "dir": "D:/DevStore/known-good/P0001",
-    "installer": "Desk-Console-Setup-3.1.310.exe",
+    "installer": "Desk-Console-Setup-3.1.312.exe",
     "winUnpacked": "win-unpacked",
     "exeName": "Desk Console.exe",
     "installedSubdir": "desk-console",
     "healthUrl": "http://127.0.0.1:6010/api/health",
-    "sha512": "a5cmE6tOGK57UhxhIcSjtXu8KHaa5RCkPKfLGCRkywas6/tTB8BLYqlJWM0vrf65Go5V+w1Gtosk1dWD6dtZmg==",
-    "capturedAt": "2026-11-28T11:38:19.410Z"
+    "sha512": "vcLDXTFgfdO6LtPFgJz/nwG9lIi6gityxa26jhMOXcDN/l4ICZHdtlsgCvQK5XiVN5eMn8OG8stGRUDAHllHjw==",
+    "capturedAt": "2026-11-29T02:58:33.165Z"
   },
   "notes": "Restore: git checkout v0.1.8-stable Â· pnpm install Â· pnpm dev",
   "restore": {
@@ -22,5 +22,5 @@
     "purgeRuntime": null
   },
   "productCode": "P0001",
-  "packageVersion": "3.1.310"
+  "packageVersion": "3.1.312"
 }

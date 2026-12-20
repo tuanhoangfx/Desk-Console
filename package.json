@@ -1,6 +1,6 @@
 {
   "name": "desk-console",
-  "version": "3.1.312",
+  "version": "3.1.333",
   "private": true,
   "description": "Standalone desktop host for clips, runners, and Dev-* tasks.",
   "author": "Desk Console",
@@ -34,7 +34,7 @@
   },
   "dependencies": {
     "@koromix/koffi-win32-x64": "3.1.6",
-    "@supabase/supabase-js": "2.49.1",
+    "@supabase/supabase-js": "2.108.2",
     "@tool-workspace/hub-sync-core": "workspace:*",
     "@tool-workspace/hub-ui": "workspace:*",
     "@vitejs/plugin-react": "^5.1.1",

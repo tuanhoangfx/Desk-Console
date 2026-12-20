@@ -32,6 +32,7 @@ resources/rclone/*.exe
 .data/
 .tmp/
 .*.env.json
+.*.state.json
 desk-host.env.json
 host/oauth-client.runtime.json
 .*.pid

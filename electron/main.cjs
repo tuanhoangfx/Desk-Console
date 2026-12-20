@@ -18,6 +18,7 @@ const {
   bindStagedAsarSwapOnWillQuit,
   buildPackagedHostNodeEnv,
   createDesktopHotReloadControlBridge,
+  fetchLocalJsonSafe,
   resolveDesktopProductVersion,
 } = require("./lib/desktop-host-kit.cjs");
 const {
@@ -733,6 +734,7 @@ function wantsHiddenStart() {
 function applyLoginItem(enabled) {
   return applyDesktopLoginItemSafely(app, {
     openAtLogin: Boolean(enabled),
+    appId: "vn.infi.desk-console",
     isDevIsolated,
   });
 }
@@ -1271,6 +1273,15 @@ app.on("second-instance", (_event, argv) => {
   });
 });
 
+async function getDeskStagedBusyCount() {
+  const data = await fetchLocalJsonSafe(`http://127.0.0.1:${API_PORT}/api/jobs`, 800);
+  const jobs = Array.isArray(data?.jobs) ? data.jobs : [];
+  return jobs.filter((job) => {
+    const st = String(job?.status || "").toLowerCase();
+    return st === "running" || st === "analyzing" || st === "syncing" || st === "queued";
+  }).length;
+}
+
 app.whenReady().then(async () => {
   if (!gotLock) return;
   bindStagedAsarSwapOnWillQuit(app);
@@ -1282,6 +1293,7 @@ app.whenReady().then(async () => {
     getWindows: () => [mainWindow, pickerWindow],
     resolveDistIndex: () => distIndexPath(),
     onReloadHost: reloadHostChild,
+    getStagedBusyCount: getDeskStagedBusyCount,
     onAfterReload: () => {
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.setTitle(windowTitle());
@@ -1319,6 +1331,7 @@ app.whenReady().then(async () => {
   refreshPickerSnapshot();
   createTray();
   registerDesktopUpdaterIpc({
+    getStagedBusyCount: getDeskStagedBusyCount,
     onBeforeQuit: () => {
       app.isQuiting = true;
       try {

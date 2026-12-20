@@ -48,7 +48,7 @@ export function FolderSyncGuidedTourModal({ open, onClose, onSelectScreen }: Pro
 
   return (
     <div
-      className="fixed bottom-5 right-5 z-50 w-full max-w-md rounded-2xl border border-sky-400/40 bg-slate-950/95 p-4 text-slate-100 shadow-2xl shadow-sky-950/80 backdrop-blur-xl"
+      className="fixed bottom-3 left-3 right-3 sm:left-auto sm:bottom-5 sm:right-5 z-50 sm:w-full max-w-md rounded-2xl border border-sky-400/40 bg-slate-950/95 p-4 text-slate-100 shadow-2xl shadow-sky-950/80 backdrop-blur-xl"
       role="dialog"
       aria-label="Interactive Guided Setup"
     >

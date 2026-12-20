@@ -33,7 +33,7 @@ export function DeskSidebar({ screen, onNavigate, runnersLocked = false }: Props
           return {
             ...entry,
             locked: true,
-            title: "Runners requires Developer Workspace (E:\\Dev)",
+            title: "Runner requires Developer Workspace (E:\\Dev)",
           };
         }
         return entry;

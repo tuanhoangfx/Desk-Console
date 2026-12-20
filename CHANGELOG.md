@@ -1,5 +1,341 @@
 # Changelog
 
+## 2026-12-15 - Use toolRequire in P0001 vite.config.ts and sync live hot-reload clock
+
+- Version: `3.1.333`
+- Timestamp: 2026-12-15 23:46 (UTC+7)
+- Type: Patch
+- Status: Verified
+
+### Changes
+
+- Replace bare require with toolRequire in P0001 vite.config.ts so ESM Vite builds cleanly under desktop:hot-patch, and sync desktop-host-kit + console-version-meta live version clock.
+
+### Verification
+
+- desk-host.test.mjs 78/78 + tsc + desktop:hot-patch
+
+---
+## 2026-12-15 - Exempt active stealth-ephemeral-host from 3m untracked headless reaper
+
+- Version: `3.1.332`
+- Timestamp: 2026-12-15 11:56 (UTC+7)
+- Type: Patch
+- Status: Verified
+
+### Changes
+
+- Added isActiveStealthEphemeralHostProcess in host/pc-optimizer.mjs so active stealth-ephemeral-host Chrome instances with live daemon PID and valid lease are not killed as 3m untracked headless orphans.
+
+### Verification
+
+- node --check host/pc-optimizer.mjs, desk-host & desk-siblings tests PASS, stealth-ephemeral-and-self-heal 8/8 PASS
+
+---
+## 2026-12-15 - Hot-reload farm-supervisor.cjs on mtime change in P0001 host
+
+- Version: `3.1.331`
+- Timestamp: 2026-12-15 01:18 (UTC+7)
+- Type: Patch
+- Status: Verified
+
+### Changes
+
+- Prevent P0001 (:6010) pc-optimizer.mjs from overwriting farm-supervisor.json with stale in-memory DEFAULT_FARM_JOBS after updates.
+
+### Verification
+
+- node --check Tool/P0001-Desk-Console/host/pc-optimizer.mjs
+
+---
+## 2026-12-09 - Shared Dev Worker Freshness & Packaged Guard
+
+- Version: `3.1.330`
+- Timestamp: 2026-12-09 19:32 (UTC+7)
+- Type: Patch
+- Status: Verified
+
+### Changes
+
+- Wire /api/dev-worker-meta and ensureDevWorkerWithFallback into P0001 host/ensure-dev/vite.config with fs.existsSync packaged Electron guard
+
+### Verification
+
+- tsc --noEmit + host/desk-host.test.mjs 78/78 + dev-worker-freshness.test 5/5
+
+---
+## 2026-12-09 - Wire live /api/jobs active-work probe into staged-asar Restart lock
+
+- Version: `3.1.329`
+- Timestamp: 2026-12-09 02:20 (UTC+7)
+- Type: Patch
+- Status: Verified
+
+### Changes
+
+- Wire getDeskStagedBusyCount via fetchLocalJsonSafe against /api/jobs into both desktop-updater and control bridge so Restart locks safely while jobs run
+
+### Verification
+
+- tsc, desk-host.test.mjs (78/78), vite build, hot-patch
+
+---
+## 2026-12-08 - Use shared desktopHubFetch 401 token recovery and powerMonitor resume sync
+
+- Version: `3.1.328`
+- Timestamp: 2026-12-08 16:31 (UTC+7)
+- Type: Patch
+- Status: Verified
+
+### Changes
+
+- Migrate P0001 API client to desktopHubFetch and sync desktop-host-kit powerMonitor resume broadcast
+
+### Verification
+
+- tsc --noEmit; desk-host.test.mjs 78/78 PASS; lint PASS; sync-electron-shared-libs verify OK
+
+---
+## 2026-12-08 - Sync hub-desktop-host-kit hubAuth:diagnose and safe autoInstallOnAppQuit
+
+- Version: `3.1.327`
+- Timestamp: 2026-12-08 12:24 (UTC+7)
+- Type: Patch
+- Status: Verified
+
+### Changes
+
+- Sync updated hub-auth-relay.cjs (hubAuth:diagnose) and desktop-host-kit.cjs (canAutoInstallOnQuit) into P0001 with Auth gate update + diagnostics UI.
+
+### Verification
+
+- sync-electron-shared-libs --verify OK; tsc --noEmit PASS; hub-ui 20/20 PASS
+
+---
+## 2026-12-08 - Adopt shared hub-auth-relay from @dev/hub-desktop-host-kit
+
+- Version: `3.1.326`
+- Timestamp: 2026-12-08 00:54 (UTC+7)
+- Type: Patch
+- Status: Verified
+
+### Changes
+
+- Sync hub-auth-relay.cjs + desktop-host-kit.cjs into P0001 and expose hubDesktopAuth IPC relay in preload.cjs for auto-failover via mountHubApp().
+
+### Verification
+
+- sync-electron-shared-libs --verify OK; tsc --noEmit PASS; verify-desktop-exe-ssot PASS; agent-verify-gate --intent light PASS
+
+---
+## 2026-12-07 - Embed preload-windows-hide V2 in desktop-host-kit and host server boot
+
+- Version: `3.1.325`
+- Timestamp: 2026-12-07 23:43 (UTC+7)
+- Type: Patch
+- Status: Verified
+
+### Changes
+
+- Auto-install preload-windows-hide V2 in @dev/hub-desktop-host-kit and host/server.mjs boot so all child CLI spawns inherit CREATE_NO_WINDOW before ESM bindings initialize.
+
+### Verification
+
+- desktop-host-kit V2 subprocess test + verify-desktop-exe-ssot + Zero-Kill hot-patch PASS
+
+---
+## 2026-12-07 - Mobile detail modal SSOT standardization & PNG brand icon conversion
+
+- Version: `3.1.324`
+- Timestamp: 2026-12-07 13:43 (UTC+7)
+- Type: Patch
+- Status: Verified
+
+### Changes
+
+- Synced hub-mobile.css compact/split/scroll modal SSOT, cleaned per-tool modal overrides and custom overlays, and ensured all 803 mirrored brand-icons are genuine PNG bytes.
+
+### Verification
+
+- hub-mobile-ssot-gate (16/16), verify-hub-brand-registry-sync (803 PNGs byte-locked), verify-hub-perf-contract (40/40 across all 8 products), tsc --noEmit, P0022 lint/test + Stealth mobile smoke ok=true, live smoke-hub-mobile-ui P0004+P0022 ok=true
+
+---
+## 2026-12-05 - Allow 6 parallel heavy farm daemons in pc-optimizer
+
+- Version: `3.1.323`
+- Timestamp: 2026-12-05 15:29 (UTC+7)
+- Type: Patch
+- Status: Verified
+
+### Changes
+
+- Replace 20m 1-slot heavy preemption with MAX_CONCURRENT_HEAVY_FARM_JOBS=6 and 60s boot grace while preserving boot stagger and respawn cooldown; synced hot-patch.
+
+### Verification
+
+- node --check Tool/P0001-Desk-Console/host/pc-optimizer.mjs + hot-patch sync
+
+---
+## 2026-12-05 - Protect active wireproxy ports and worker locks in pc-optimizer
+
+- Version: `3.1.322`
+- Timestamp: 2026-12-05 15:00 (UTC+7)
+- Type: Patch
+- Status: Verified
+
+### Changes
+
+- Exempt all pool manifests and active browser proxy ports from ephemeral wireproxy cleanup, add claude-onboard-matrix to sequential heavy queue, and use resolveKnownJobPid fallback.
+
+### Verification
+
+- node --check Tool/P0001-Desk-Console/host/pc-optimizer.mjs + hot-patch sync
+
+---
+## 2026-12-02 - Auto-invalidate Flow snapshot cache, wire sidebar refresh probe, and enforce hook gate
+
+- Version: `3.1.321`
+- Timestamp: 2026-12-02 16:05 (UTC+7)
+- Type: Patch
+- Status: Verified
+
+### Changes
+
+- Invalidate P0001 appsSnapshotCache and quotaCache whenever ide-console-state.json changes, wire sidebar Refresh Quota button to trigger debounced probe-flow-quota, and run validateElectronHookContract in verify-desktop-exe-ssot
+
+### Verification
+
+- pnpm test (78/78); typecheck; lint; build; verify-desktop-exe-ssot strict; gate --stage post pass
+
+---
+## 2026-12-01 - Add Probe Flow action and hook contract badge in Apps
+
+- Version: `3.1.320`
+- Timestamp: 2026-12-01 17:52 (UTC+7)
+- Type: Patch
+- Status: Verified
+
+### Changes
+
+- Wire probe-flow-quota via P0010 /api/probe-veo3 into P0001 AppVersionDetailModal, validate electron-hook.cjs in asar-patcher with Hook Error badge in AppsScreen, and fall back to disk flow_credits in antigravity-theme-mod
+
+### Verification
+
+- pnpm test (78/78); typecheck; lint; build; gate --stage post pass
+
+---
+## 2026-12-01 - Add Flow Credits parallel display, startup stub purge, and electron-hook smoke
+
+- Version: `3.1.319`
+- Timestamp: 2026-12-01 17:21 (UTC+7)
+- Type: Patch
+- Status: Verified
+
+### Changes
+
+- Surface P0010 Flow AI Credits alongside AI Credits in P0001 Apps/Antigravity sidebar card, run idempotent one-time purgeLegacyPromptCreditStubs on startup, and assert electron-hook contract in desktop-desk-core smoke
+
+### Verification
+
+- pnpm test (78/78); typecheck; lint; build; gate --stage post pass
+
+---
+## 2026-12-01 - Wire installHubChunkReloadGuard in SPA entrypoint
+
+- Version: `3.1.318`
+- Timestamp: 2026-12-01 16:59 (UTC+7)
+- Type: Patch
+- Status: Verified
+
+### Changes
+
+- Wire installHubChunkReloadGuard into client entry (and hubAppVersionPlugin on P0009) to satisfy verify-hub-perf-contract chunk-reload-guard-installed-in-entry.
+
+### Verification
+
+- verify-hub-perf-contract + tsc ok
+
+---
+## 2026-12-01 - Fix Antigravity AI Credits 500/50,000 bug and standardize NSIS hook
+
+- Version: `3.1.317`
+- Timestamp: 2026-12-01 16:59 (UTC+7)
+- Type: Patch
+- Status: Verified
+
+### Changes
+
+- Stop falling back to Codeium availablePromptCredits (500) and monthlyPromptCredits (50000) in antigravity-theme-mod, scrub poisoned ~/.ide_console credit caches, and move app.asar.unpacked RMDir to customRemoveFiles
+
+### Verification
+
+- pnpm test (78/78); typecheck; lint; build; gate --stage post pass
+
+---
+## 2026-11-29 - Non-blocking vault checksum cache for Apps snapshot
+
+- Version: `3.1.316`
+- Timestamp: 2026-11-29 10:59 (UTC+7)
+- Type: Patch
+- Status: Verified
+
+### Changes
+
+- Use fast statOnly (<2ms) vault check in getManagedAppsSnapshot and streaming verifyIdeVaultChecksumsAsync for on-demand SHA-256 verification
+
+### Verification
+
+- pnpm --dir Tool/P0001-Desk-Console test (78/78) + typecheck + lint + build + hub-ui-preflight
+
+---
+## 2026-11-29 - Claude Code vault UI, SHA-256 verify action & live JB0006 sync
+
+- Version: `3.1.315`
+- Timestamp: 2026-11-29 10:52 (UTC+7)
+- Type: Patch
+- Status: Verified
+
+### Changes
+
+- Wire Claude Code release feed, upgrade-claude-code, verify-vault-checksums, and live JB0006 Drive sync trigger in P0001 Apps & Versions
+
+### Verification
+
+- pnpm --dir Tool/P0001-Desk-Console test (78/78) + typecheck + lint + build + hub-ui-preflight
+
+---
+## 2026-11-29 - Clean duplicate HKCU Run entries in applyDesktopLoginItemSafely
+
+- Version: `3.1.314`
+- Timestamp: 2026-11-29 10:25 (UTC+7)
+- Type: Patch
+- Status: Verified
+
+### Changes
+
+- Auto-prune stale win-unpacked/duplicate HKCU Run entries for Desk Console.exe in desktop-host-kit
+
+### Verification
+
+- desktop-hot-patch.test.mjs (13/13), tsc --noEmit, verify-desktop-exe-ssot
+
+---
+## 2026-11-29 - Codex CLI Apps view, Cursor idle silent upgrade & DeskDirectoryTable parity
+
+- Version: `3.1.313`
+- Timestamp: 2026-11-29 10:25 (UTC+7)
+- Type: Patch
+- Status: Verified
+
+### Changes
+
+- Surface OpenAI Codex CLI version/vault/WinGet upgrade in AppsScreen & AppVersionDetailModal, add Cursor silent upgrade & idle auto-upgrade toggle, and align DeskDirectoryTable to buildDirectoryColgroupForShell
+
+### Verification
+
+- pnpm --dir Tool/P0001-Desk-Console test (78/78) + typecheck + lint + build + hub-ui-preflight
+
+---
 ## 2026-11-29 - Use shared applyDesktopLoginItemSafely + windowsHide gate
 
 - Version: `3.1.312`

@@ -52,6 +52,7 @@ function productLabel(row: ManagedAppRow): string {
   if (row.kind === "sxs") return "Antigravity SxS";
   if (row.product === "antigravity") return "Antigravity";
   if (row.product === "cursor") return "Cursor";
+  if (row.product === "codex") return "Codex CLI";
   if (row.product === "zalo") return "Zalo Desktop";
   return "Claude Code";
 }
@@ -61,6 +62,7 @@ function defaultBrandMeta(row: ManagedAppRow): { brandId?: HubBrandIconId; brand
   if (row.brandIconSrc) return { brandIconSrc: row.brandIconSrc };
   if (row.product === "zalo") return { brandId: "zalo" as HubBrandIconId };
   if (row.product === "cursor") return { brandId: "cursor" as HubBrandIconId };
+  if (row.product === "codex") return { brandId: "openai" as HubBrandIconId };
   if (row.product === "claudeCode") return { brandId: "claude" as HubBrandIconId };
   return { brandIconSrc: "/assets/brand-icons/antigravity.svg" };
 }
@@ -114,6 +116,13 @@ function toDeskRow(row: ManagedAppRow): DeskRow {
     }
   } else if (row.product === "antigravity") {
     const badges: NonNullable<DeskRow["extraBadges"]> = [];
+    if (row.themeHookValid === false) {
+      badges.push({
+        label: "Hook Error",
+        title: row.themeHookError || "electron-hook.cjs contract validation failed",
+        tone: "rose",
+      });
+    }
     if (row.themeHookRestartNeeded) {
       badges.push({
         label: "Restart needed",
@@ -126,6 +135,13 @@ function toDeskRow(row: ManagedAppRow): DeskRow {
         label: row.quotaCreditsLabel,
         title: "Synced AI Credits remaining",
         tone: "sky",
+      });
+    }
+    if (row.quotaFlowCreditsLabel) {
+      badges.push({
+        label: `Flow ${row.quotaFlowCreditsLabel}`,
+        title: "Synced Google Flow / Veo 3 AI Credits remaining (P0010)",
+        tone: "emerald",
       });
     }
     if (badges.length > 0) {
@@ -167,6 +183,11 @@ export function AppsScreen() {
   const rawRowsRef = useRef<ManagedAppRow[]>(Array.isArray(initialCache?.rows) ? initialCache.rows : []);
   const [releases, setReleases] = useState<ManagedAppReleaseItem[]>([]);
   const [cursorReleases, setCursorReleases] = useState<ManagedAppReleaseItem[]>([]);
+  const [codexReleases, setCodexReleases] = useState<ManagedAppReleaseItem[]>([]);
+  const [claudeCodeReleases, setClaudeCodeReleases] = useState<ManagedAppReleaseItem[]>([]);
+  const [autoUpgradeCursorWhenIdle, setAutoUpgradeCursorWhenIdle] = useState<boolean>(
+    Boolean(initialCache?.autoUpgradeCursorWhenIdle),
+  );
   const [driveVaultSync, setDriveVaultSync] = useState<DriveVaultSyncStatus | null>(
     initialCache?.driveVaultSync ?? null,
   );
@@ -184,6 +205,15 @@ export function AppsScreen() {
     }
     if (Array.isArray(res.cursorReleases) && res.cursorReleases.length > 0) {
       setCursorReleases(res.cursorReleases);
+    }
+    if (Array.isArray(res.codexReleases) && res.codexReleases.length > 0) {
+      setCodexReleases(res.codexReleases);
+    }
+    if (Array.isArray(res.claudeCodeReleases) && res.claudeCodeReleases.length > 0) {
+      setClaudeCodeReleases(res.claudeCodeReleases);
+    }
+    if (typeof res.autoUpgradeCursorWhenIdle === "boolean") {
+      setAutoUpgradeCursorWhenIdle(res.autoUpgradeCursorWhenIdle);
     }
     if ("driveVaultSync" in res) {
       setDriveVaultSync(res.driveVaultSync ?? null);
@@ -430,12 +460,12 @@ export function AppsScreen() {
   const openDetailModal = useCallback(
     (id: string) => {
       setFocusedId(id);
-      if (releases.length === 0 || cursorReleases.length === 0) {
+      if (releases.length === 0 || cursorReleases.length === 0 || codexReleases.length === 0 || claudeCodeReleases.length === 0) {
         void deskApi.appsVersions({ releases: true }).then((r) => applyResponse(r)).catch(() => null);
       }
       setDetailId(id);
     },
-    [applyResponse, cursorReleases.length, releases.length, setFocusedId],
+    [applyResponse, claudeCodeReleases.length, codexReleases.length, cursorReleases.length, releases.length, setFocusedId],
   );
 
   const { icon, iconClass } = navScreenChrome("apps");
@@ -446,11 +476,11 @@ export function AppsScreen() {
         screen="apps"
         tabActive={tabActive}
         showPeriod
-        title="Apps"
+        title="App"
         titleIcon={icon}
         titleIconClass={iconClass}
-        sectionRuleLabel="Apps"
-        searchPlaceholder="Search IDE version, Antigravity SxS build, Cursor, Claude Code, Zalo fleet…"
+        sectionRuleLabel="App"
+        searchPlaceholder="Search IDE version, Antigravity SxS build, Cursor, Codex, Claude Code, Zalo fleet…"
         rows={rows}
         onRowFocus={openDetailModal}
         opsHandlers={opsHandlers}
@@ -550,6 +580,9 @@ export function AppsScreen() {
           row={detailRow}
           releases={releases}
           cursorReleases={cursorReleases}
+          codexReleases={codexReleases}
+          claudeCodeReleases={claudeCodeReleases}
+          autoUpgradeCursorWhenIdle={autoUpgradeCursorWhenIdle}
           driveVaultSync={driveVaultSync}
           themeMod={themeMod}
           busyAction={busyAction}

@@ -3,7 +3,7 @@ import { flatMapNavScreenItems, type NavStructureEntry } from "@tool-workspace/h
 import { Boxes, CalendarClock, ClipboardList, Cloud, FolderKanban, PlayCircle, Settings2, TrendingUp } from "lucide-react";
 import type { AppScreen } from "./app-screen";
 
-/** Sidebar nav SSOT — Dashboard · Drive Sync (Jobs · Drives) · Clips · Runners · Cron · Apps. */
+/** Sidebar nav SSOT — Dashboard · Drive Sync (Job · Drive) · Clip · Runner · Cron · App. */
 export const NAV_SUBNAV_PREFIX = "p0001";
 
 export const NAV_GROUP_IDS = ["drive-sync"] as const;
@@ -20,14 +20,14 @@ export const NAV_STRUCTURE: NavStructureEntry<AppScreen, (typeof NAV_GROUP_IDS)[
     brandIcon: "google-drive",
     defaultScreen: "jobs",
     children: [
-      { screen: "jobs", label: "Jobs", icon: FolderKanban, iconTone: "indigo" },
-      { screen: "drives", label: "Drives", icon: Cloud, iconTone: "sky" },
+      { screen: "jobs", label: "Job", icon: FolderKanban, iconTone: "indigo" },
+      { screen: "drives", label: "Drive", icon: Cloud, iconTone: "sky" },
     ],
   },
-  { kind: "screen", screen: "clips", label: "Clips", icon: ClipboardList, iconTone: "emerald" },
-  { kind: "screen", screen: "runners", label: "Runners", icon: PlayCircle, iconTone: "amber" },
+  { kind: "screen", screen: "clips", label: "Clip", icon: ClipboardList, iconTone: "emerald" },
+  { kind: "screen", screen: "runners", label: "Runner", icon: PlayCircle, iconTone: "amber" },
   { kind: "screen", screen: "cron", label: "Cron", icon: CalendarClock, iconTone: "cyan" },
-  { kind: "screen", screen: "apps", label: "Apps", icon: Boxes, iconTone: "violet" },
+  { kind: "screen", screen: "apps", label: "App", icon: Boxes, iconTone: "violet" },
   { kind: "screen", screen: "system", label: "System", icon: Settings2, iconTone: "cyan" },
 ];
 

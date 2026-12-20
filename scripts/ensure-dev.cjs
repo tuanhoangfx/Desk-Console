@@ -13,7 +13,10 @@ const http = require("node:http");
 const path = require("node:path");
 
 const { startHiddenDetachedProcess, resolveNodeExe } = require("../../scripts/lib/win-shell-env.cjs");
-
+const {
+  computeFilesSignature,
+  ensureDevWorkerWithFallback,
+} = require("../../scripts/lib/dev-worker-freshness.cjs");
 const { resolveDeskDevEnv } = require("./lib/desk-dev-env.cjs");
 
 
@@ -95,41 +98,46 @@ async function wait(url, ms = 45_000) {
 
 
 async function main() {
-
   const healthUrl = `http://127.0.0.1:${hostPort}/api/health`;
-
-  const hostOk = !force && (await probe(healthUrl));
-
-  if (!hostOk) {
-
-    startNode([path.join(root, "host", "server.mjs")], path.join(root, ".dev-host.log"), deskEnv);
-
-  }
-
+  const hostRes = await ensureDevWorkerWithFallback({
+    toolName: "P0001",
+    cwd: root,
+    stateFile: path.join(root, ".dev-host-worker.state.json"),
+    primaryPort: hostPort,
+    fallbackStartPort: 6060,
+    fallbackEndPort: 6079,
+    expectedSignature: computeFilesSignature(root, ["host/server.mjs"]),
+    force,
+    waitMs: 45_000,
+    spawnWorkerFn: (targetPort) =>
+      startNode(
+        [path.join(root, "host", "server.mjs")],
+        path.join(root, ".dev-host.log"),
+        { ...deskEnv, DESK_API_PORT: String(targetPort), FOLDER_SYNC_API_PORT: String(targetPort) },
+      ),
+  });
   const uiOk = !force && (await probe("http://127.0.0.1:5180/"));
-
   if (!uiOk) {
-
     startNode(
-
       [path.join(root, "node_modules", "vite", "bin", "vite.js"), "--host", "127.0.0.1", "--port", "5180"],
-
       path.join(root, ".dev-vite.log"),
-
       deskEnv,
-
     );
-
   }
-
-  const host = await wait(healthUrl);
-
+  const host = Boolean(hostRes?.ok);
   const ui = await wait("http://127.0.0.1:5180/");
-
-  console.log(JSON.stringify({ ok: host && ui, host, ui, hostPort, dataRoot: deskEnv.DESK_CONSOLE_DATA }));
-
+  console.log(
+    JSON.stringify({
+      ok: host && ui,
+      host,
+      ui,
+      hostPort: hostRes?.apiPort || hostPort,
+      fallback: Boolean(hostRes?.fallback),
+      reason: hostRes?.reason || null,
+      dataRoot: deskEnv.DESK_CONSOLE_DATA,
+    }),
+  );
   process.exit(host && ui ? 0 : 1);
-
 }
 
 

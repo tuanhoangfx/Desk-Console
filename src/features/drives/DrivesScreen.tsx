@@ -417,8 +417,8 @@ export function DrivesScreen() {
         header={
           <FolderSyncTabHeader
             screen="drives"
-            ariaLabel="Drives"
-            title="Drives"
+            ariaLabel="Drive"
+            title="Drive"
             titleIcon={drivesChrome.icon}
             titleIconClass={drivesChrome.iconClass}
             centerStats={centerStats}
@@ -427,7 +427,7 @@ export function DrivesScreen() {
         }
         kpis={kpiItems.length > 0 ? kpiItems : undefined}
         charts={chartsNode}
-        sectionRuleLabel="Drives"
+        sectionRuleLabel="Drive"
         filters={drivesFilters}
         query={search.queryInput}
         onQueryChange={search.setQueryInput}

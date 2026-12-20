@@ -475,8 +475,8 @@ export function JobsScreen() {
         header={
           <FolderSyncTabHeader
             screen="jobs"
-            ariaLabel="Jobs"
-            title="Jobs"
+            ariaLabel="Job"
+            title="Job"
             titleIcon={jobsChrome.icon}
             titleIconClass={jobsChrome.iconClass}
             centerStats={centerStats}
@@ -485,7 +485,7 @@ export function JobsScreen() {
         }
         kpis={kpiItems.length > 0 ? kpiItems : undefined}
         charts={chartsNode}
-        sectionRuleLabel="Jobs"
+        sectionRuleLabel="Job"
         filters={jobsFilters}
         query={search.queryInput}
         onQueryChange={search.setQueryInput}

@@ -55,6 +55,7 @@ import {
   dibBufferToClipboardImage,
   getClipboardSequenceNumber,
   listDevTasks,
+  normalizeSchtaskLastResult,
   parseSchtasksListVerbose,
   parseTaskSchedulerComTsv,
   pngBufferToDibBuffer,
@@ -3191,4 +3192,14 @@ test("buildHeadlessPowerShellCommandForRunas wraps conhost --headless and cleanZ
     else process.env.P0001_ZALO_REMOTE_STATS_PATH = prevEnv;
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
+});
+
+test("normalizeSchtaskLastResult maps benign Task Scheduler codes (IgnoreNew 0x800710e0, not-yet-run 267011, terminate 1073807364)", () => {
+  assert.equal(normalizeSchtaskLastResult("-2147020576", "Running"), "267009");
+  assert.equal(normalizeSchtaskLastResult("0x800710e0", "Running"), "267009");
+  assert.equal(normalizeSchtaskLastResult("2147946720", "Ready"), "0");
+  assert.equal(normalizeSchtaskLastResult("267011", "Ready"), "0");
+  assert.equal(normalizeSchtaskLastResult("0x41303", "Ready"), "0");
+  assert.equal(normalizeSchtaskLastResult("1073807364", "Ready"), "0");
+  assert.equal(normalizeSchtaskLastResult("1", "Ready"), "1");
 });

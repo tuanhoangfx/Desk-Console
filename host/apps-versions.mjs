@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { DEV_ROOT } from "./windows.mjs";
+import { dataRoot } from "./store.mjs";
 import {
   cleanZaloDataCache,
   formatBytes,
@@ -27,7 +28,10 @@ import {
 import {
   BUILTIN_THEME_MOD_PRESETS,
   ensureClosedSxsPatchedIfEnabled,
+  getAntigravityQuotaForTarget,
   getAntigravityThemeModQuickSnapshot,
+  getIdeConsoleStateSig,
+  invalidateAntigravityQuotaCache,
   readIdeConsoleQuotaByEmailMap,
   resolveHighestTierLabel,
   runAntigravityThemeModAction,
@@ -72,7 +76,23 @@ function getInspectorPath() {
 }
 
 let cachedMod = null;
-let appsSnapshotCache = { ts: 0, payload: null };
+let appsSnapshotCache = { ts: 0, payload: null, ideStateSig: "" };
+let vaultChecksumsCache = { ts: 0, payload: null };
+
+function readVaultChecksumsCached(mod, force = false) {
+  if (!mod || typeof mod.verifyIdeVaultChecksums !== "function") return null;
+  if (!force && vaultChecksumsCache.payload && Date.now() - vaultChecksumsCache.ts < 15 * 60_000) {
+    return vaultChecksumsCache.payload;
+  }
+  try {
+    // Fast stat-only check keeps /api/apps/versions non-blocking (<2ms) instead of hashing multi-GB EXEs synchronously
+    const res = mod.verifyIdeVaultChecksums({ monorepoRoot: MONOREPO_ROOT, statOnly: true });
+    vaultChecksumsCache = { ts: Date.now(), payload: res };
+    return res;
+  } catch {
+    return vaultChecksumsCache.payload || null;
+  }
+}
 let cachedAgProcRows = { ts: 0, rows: [] };
 let cachedBrokenTaskbarPins = { ts: 0, rows: [] };
 let activeBackgroundProbe = null;
@@ -236,6 +256,50 @@ export function readIdeVaultDriveJobStatus(options = {}) {
   }
 }
 
+function readAutoUpgradeCursorWhenIdle() {
+  try {
+    const p = path.join(dataRoot(), "daemon-cron-state.json");
+    if (!fs.existsSync(p)) return false;
+    const raw = JSON.parse(fs.readFileSync(p, "utf8"));
+    return Boolean(raw?.["Daemon-Antigravity-Vault-Sync"]?.autoUpgradeCursorWhenIdle);
+  } catch {
+    return false;
+  }
+}
+
+function writeAutoUpgradeCursorWhenIdle(enabled) {
+  const p = path.join(dataRoot(), "daemon-cron-state.json");
+  let current = {};
+  try {
+    if (fs.existsSync(p)) {
+      current = JSON.parse(fs.readFileSync(p, "utf8")) || {};
+    }
+  } catch {
+    current = {};
+  }
+  const prevEntry = current["Daemon-Antigravity-Vault-Sync"] || {};
+  const next = {
+    ...current,
+    "Daemon-Antigravity-Vault-Sync": {
+      ...prevEntry,
+      autoUpgradeCursorWhenIdle: Boolean(enabled),
+    },
+  };
+  fs.mkdirSync(path.dirname(p), { recursive: true });
+  fs.writeFileSync(p, JSON.stringify(next, null, 2), "utf8");
+  return Boolean(enabled);
+}
+
+function compareSemverDescLocal(a, b) {
+  const pa = String(a || "").replace(/^v/i, "").split(".").map((n) => Number.parseInt(n, 10) || 0);
+  const pb = String(b || "").replace(/^v/i, "").split(".").map((n) => Number.parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length, 3); i += 1) {
+    const diff = (pb[i] || 0) - (pa[i] || 0);
+    if (diff !== 0) return diff;
+  }
+  return String(b || "").localeCompare(String(a || ""));
+}
+
 export async function getManagedAppsSnapshot({ includeReleases = false, forceReleases = false, jobsPath = null } = {}) {
   const mod = await loadInspectorModule();
   if (!mod) {
@@ -249,10 +313,16 @@ export async function getManagedAppsSnapshot({ includeReleases = false, forceRel
     };
   }
 
+  const curIdeStateSig = getIdeConsoleStateFileSigSafe();
+  const ideStateChanged = curIdeStateSig !== appsSnapshotCache.ideStateSig;
+  if (ideStateChanged) {
+    invalidateAntigravityQuotaCache();
+  }
   const canServeCached =
     !includeReleases &&
     !forceReleases &&
     !jobsPath &&
+    !ideStateChanged &&
     appsSnapshotCache.payload &&
     Date.now() - appsSnapshotCache.ts < 8000;
   if (canServeCached) {
@@ -277,6 +347,7 @@ export async function getManagedAppsSnapshot({ includeReleases = false, forceRel
   const agIde = snapshot.antigravityIde || {};
   const cursorInst = snapshot.cursor || {};
   const claudeInst = snapshot.claudeCode || {};
+  const codexInst = snapshot.codex || {};
   const desktopProcs = listDesktopProcessStatsFast({ force: Boolean(forceReleases) });
   const currentWinUser = os.userInfo().username || process.env.USERNAME || "CzP";
 
@@ -322,6 +393,8 @@ export async function getManagedAppsSnapshot({ includeReleases = false, forceRel
 
   let releases = [];
   let cursorReleases = [];
+  let codexReleases = [];
+  let claudeCodeReleases = [];
   if (includeReleases) {
     if (typeof mod.listRemoteAntigravityReleases === "function") {
       const feed = await mod.listRemoteAntigravityReleases({ forceRefresh: Boolean(forceReleases) }).catch(() => null);
@@ -333,6 +406,18 @@ export async function getManagedAppsSnapshot({ includeReleases = false, forceRel
       const curFeed = await mod.listRemoteCursorReleases().catch(() => null);
       if (curFeed?.ok && Array.isArray(curFeed.releases)) {
         cursorReleases = curFeed.releases;
+      }
+    }
+    if (typeof mod.listRemoteCodexReleases === "function") {
+      const codexFeed = await mod.listRemoteCodexReleases().catch(() => null);
+      if (codexFeed?.ok && Array.isArray(codexFeed.releases)) {
+        codexReleases = codexFeed.releases;
+      }
+    }
+    if (typeof mod.listRemoteClaudeCodeReleases === "function") {
+      const claudeFeed = await mod.listRemoteClaudeCodeReleases().catch(() => null);
+      if (claudeFeed?.ok && Array.isArray(claudeFeed.releases)) {
+        claudeCodeReleases = claudeFeed.releases;
       }
     }
   }
@@ -421,6 +506,40 @@ export async function getManagedAppsSnapshot({ includeReleases = false, forceRel
   const claudeMemBytes = claudeProcs.reduce((acc, p) => acc + (Number(p.workingSetBytes) || 0), 0);
   const claudeIsRunning = claudeProcs.length > 0;
 
+  const codexProcs = desktopProcs.filter((p) => /^codex\.exe$/i.test(p.name));
+  const codexMemBytes = codexProcs.reduce((acc, p) => acc + (Number(p.workingSetBytes) || 0), 0);
+  const codexIsRunning = codexProcs.length > 0;
+  const cursorLatestVersion =
+    cursorReleases?.[0]?.version ||
+    [...(cursorInst.archivedInstallers || [])].sort(compareSemverDescLocal)[0] ||
+    null;
+  const cursorOutdated = Boolean(
+    cursorInst.installed &&
+      cursorInst.version &&
+      cursorLatestVersion &&
+      compareSemverDescLocal(cursorLatestVersion, cursorInst.version) < 0,
+  );
+  const codexLatestVersion =
+    codexReleases?.[0]?.version ||
+    [...(codexInst.archivedInstallers || [])].sort(compareSemverDescLocal)[0] ||
+    null;
+  const codexOutdated = Boolean(
+    codexInst.installed &&
+      codexInst.version &&
+      codexLatestVersion &&
+      compareSemverDescLocal(codexLatestVersion, codexInst.version) < 0,
+  );
+  const claudeLatestVersion =
+    claudeCodeReleases?.[0]?.version ||
+    [...(claudeInst.archivedInstallers || [])].sort(compareSemverDescLocal)[0] ||
+    null;
+  const claudeOutdated = Boolean(
+    claudeInst.installed &&
+      claudeLatestVersion &&
+      (!claudeInst.version || compareSemverDescLocal(claudeLatestVersion, claudeInst.version) < 0),
+  );
+  const autoUpgradeCursorWhenIdle = readAutoUpgradeCursorWhenIdle();
+
   const ideDirsToWarm = [
     agPrimaryDir,
     cursorDir,
@@ -466,12 +585,17 @@ export async function getManagedAppsSnapshot({ includeReleases = false, forceRel
       quotaAiCredits: primaryQuota?.aiCredits ?? null,
       quotaAiCreditsLimit: primaryQuota?.aiCreditsLimit ?? null,
       quotaCreditsLabel: primaryQuota?.creditsLabel || null,
+      quotaFlowCredits: primaryQuota?.flowCredits ?? null,
+      quotaFlowCreditsLimit: primaryQuota?.flowCreditsLimit ?? null,
+      quotaFlowCreditsLabel: primaryQuota?.flowCreditsLabel || null,
       quotaResetTime: primaryQuota?.resetTime || null,
       quotaUpdatedAt: primaryQuota?.updatedAt || null,
       quotaLabel: primaryQuota?.quotaLabel || null,
       themeHookMtimeAt,
       processStartedAt: agPrimaryStartMs > 0 ? new Date(agPrimaryStartMs).toISOString() : null,
       themeHookRestartNeeded: false,
+      themeHookValid: themeMod.hookContractOk !== false,
+      themeHookError: themeMod.hookContractError || null,
       installerItems: agDesk.installerItems || [],
       stateSnapshots: agDesk.stateSnapshots || [],
       vsixExtensions: vsixExtensions.filter((x) => x.scope === "shared" || x.scope === "antigravity"),
@@ -482,6 +606,7 @@ export async function getManagedAppsSnapshot({ includeReleases = false, forceRel
         primaryQuota?.tierLabel || "",
         primaryQuota?.quotaLabel || "",
         primaryQuota?.creditsLabel || "",
+        primaryQuota?.flowCreditsLabel ? `Flow ${primaryQuota.flowCreditsLabel}` : "",
         formatCompactQuotaSyncTime(primaryQuota?.updatedAt),
       ]
         .filter(Boolean)
@@ -545,6 +670,8 @@ export async function getManagedAppsSnapshot({ includeReleases = false, forceRel
         themeHookMtimeAt,
         processStartedAt: sxsStartMs > 0 ? new Date(sxsStartMs).toISOString() : null,
         themeHookRestartNeeded,
+        themeHookValid: themeMod.hookContractOk !== false,
+        themeHookError: themeMod.hookContractError || null,
         boundEmail: inst.boundEmail || null,
         boundTier: inst.boundTier || null,
         quotaGeminiPct: sxsQuota?.geminiPct ?? null,
@@ -553,6 +680,9 @@ export async function getManagedAppsSnapshot({ includeReleases = false, forceRel
         quotaAiCredits: sxsQuota?.aiCredits ?? null,
         quotaAiCreditsLimit: sxsQuota?.aiCreditsLimit ?? null,
         quotaCreditsLabel: sxsQuota?.creditsLabel || null,
+        quotaFlowCredits: sxsQuota?.flowCredits ?? null,
+        quotaFlowCreditsLimit: sxsQuota?.flowCreditsLimit ?? null,
+        quotaFlowCreditsLabel: sxsQuota?.flowCreditsLabel || null,
         quotaResetTime: sxsQuota?.resetTime || null,
         quotaUpdatedAt: sxsQuota?.updatedAt || null,
         quotaLabel: sxsQuota?.quotaLabel || null,
@@ -569,6 +699,7 @@ export async function getManagedAppsSnapshot({ includeReleases = false, forceRel
           resolvedQuotaTier || "",
           sxsQuota?.quotaLabel || "",
           sxsQuota?.creditsLabel || "",
+          sxsQuota?.flowCreditsLabel ? `Flow ${sxsQuota.flowCreditsLabel}` : "",
           formatCompactQuotaSyncTime(sxsQuota?.updatedAt),
         ]
           .filter(Boolean)
@@ -603,6 +734,8 @@ export async function getManagedAppsSnapshot({ includeReleases = false, forceRel
       kind: "primary",
       brandId: "cursor",
       version: cursorInst.version || null,
+      latestVersion: cursorLatestVersion,
+      outdated: cursorOutdated,
       commit: cursorInst.commit || null,
       accountLabel: `Local (${currentWinUser})`,
       installed: Boolean(cursorInst.installed),
@@ -626,12 +759,58 @@ export async function getManagedAppsSnapshot({ includeReleases = false, forceRel
       detail: [
         `update.mode=${cursorInst.updateMode || "default"}`,
         cursorInst.extensionsPinned ? "Ext Auto-Update OFF" : "Ext Auto-Update ON",
-      ].join(" · "),
-      log: `${(cursorInst.installerItems || []).length} archived installer(s) · ${(cursorInst.stateSnapshots || []).length} state snapshot(s)`,
+        cursorOutdated && cursorLatestVersion ? `Vault v${cursorLatestVersion}` : "",
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      log: `${(cursorInst.installerItems || []).length} archived installer(s) · ${(cursorInst.stateSnapshots || []).length} state snapshot(s)${
+        cursorOutdated && cursorLatestVersion ? ` · Upgrade available: v${cursorLatestVersion}` : ""
+      }`,
       createdAt:
         cursorInst.stateSnapshots?.[0]?.createdAt ||
         cursorInst.installerItems?.[0]?.mtimeIso ||
         statCreatedAtIso(cursorExePath, checkedAt),
+      updated: checkedAt,
+    },
+    {
+      id: "app:codex",
+      name: "OpenAI Codex CLI",
+      product: "codex",
+      kind: "cli",
+      brandId: "openai",
+      version: codexInst.version || null,
+      latestVersion: codexLatestVersion,
+      outdated: codexOutdated,
+      accountLabel: codexInst.hasCredentials ? "ChatGPT OAuth Active" : `CLI (${currentWinUser})`,
+      installed: Boolean(codexInst.installed),
+      isRunning: codexIsRunning,
+      runningPids: codexProcs.map((p) => Number(p.pid)).filter(Boolean),
+      memoryBytes: codexMemBytes,
+      memoryMb: codexMemBytes > 0 ? Math.round(codexMemBytes / (1024 * 1024)) : 0,
+      ramLabel: codexIsRunning ? formatRamUsage(codexMemBytes, 0) : "",
+      status: !codexInst.installed ? "Down" : codexIsRunning ? "Running" : "Ready",
+      updatePinned: false,
+      aclLocked: false,
+      pendingUpdatePresent: Boolean(codexOutdated),
+      pendingFileName: codexOutdated && codexLatestVersion ? `v${codexLatestVersion}` : null,
+      exePath: codexInst.exePath || null,
+      installerItems: codexInst.installerItems || [],
+      stateSnapshots: [],
+      vsixExtensions: [],
+      detail: [
+        codexInst.installed
+          ? codexInst.binaryInstalled
+            ? "WinGet / Binary CLI"
+            : "Credentials linked"
+          : "CLI not detected",
+        codexLatestVersion ? `Vault v${codexLatestVersion}` : "",
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      log: `${(codexInst.installerItems || []).length} vaulted tarball(s)${
+        codexOutdated && codexLatestVersion ? ` · Upgrade available: v${codexLatestVersion}` : ""
+      }`,
+      createdAt: statCreatedAtIso(codexInst.exePath, checkedAt),
       updated: checkedAt,
     },
     {
@@ -641,6 +820,8 @@ export async function getManagedAppsSnapshot({ includeReleases = false, forceRel
       kind: "cli",
       brandId: "claude",
       version: claudeInst.version || null,
+      latestVersion: claudeLatestVersion,
+      outdated: claudeOutdated,
       accountLabel: claudeInst.hasCredentials ? "OAuth Creds Active" : `CLI (${currentWinUser})`,
       installed: Boolean(claudeInst.installed),
       isRunning: claudeIsRunning,
@@ -651,28 +832,33 @@ export async function getManagedAppsSnapshot({ includeReleases = false, forceRel
       status: !claudeInst.installed ? "Down" : claudeIsRunning ? "Running" : "Ready",
       updatePinned: false,
       aclLocked: false,
-      pendingUpdatePresent: false,
-      exePath: null,
-      installerItems: [],
+      pendingUpdatePresent: Boolean(claudeOutdated),
+      pendingFileName: claudeOutdated && claudeLatestVersion ? `v${claudeLatestVersion}` : null,
+      exePath: claudeInst.exePath || null,
+      installerItems: claudeInst.installerItems || [],
       stateSnapshots: [],
       vsixExtensions: [],
-      detail: claudeInst.installed
-        ? claudeInst.binaryInstalled
-          ? "Global NPM CLI"
-          : "Credentials linked"
-        : "CLI not detected",
-      log: claudeInst.binaryInstalled
-        ? "NPM/Global CLI active"
-        : claudeInst.hasCredentials
-          ? "~/.claude/.credentials.json linked"
-          : "Run npm install -g @anthropic-ai/claude-code",
-      createdAt: checkedAt,
+      detail: [
+        claudeInst.installed
+          ? claudeInst.binaryInstalled
+            ? "WinGet / Global CLI"
+            : "Credentials linked"
+          : "CLI not detected",
+        claudeLatestVersion ? `Vault v${claudeLatestVersion}` : "",
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      log: `${(claudeInst.installerItems || []).length} vaulted tarball(s)${
+        claudeOutdated && claudeLatestVersion ? ` · Upgrade available: v${claudeLatestVersion}` : ""
+      }`,
+      createdAt: statCreatedAtIso(claudeInst.exePath, checkedAt),
       updated: checkedAt,
     },
     ...zaloRows,
   ];
 
   const driveVaultSync = readIdeVaultDriveJobStatus({ jobsPath });
+  const vaultChecksums = readVaultChecksumsCached(mod, false);
 
   const out = {
     ok: true,
@@ -681,6 +867,10 @@ export async function getManagedAppsSnapshot({ includeReleases = false, forceRel
     rows,
     releases,
     cursorReleases,
+    codexReleases,
+    claudeCodeReleases,
+    autoUpgradeCursorWhenIdle,
+    vaultChecksums,
     driveVaultSync,
     themeMod: {
       config: themeMod.config,
@@ -691,9 +881,17 @@ export async function getManagedAppsSnapshot({ includeReleases = false, forceRel
     snapshot,
   };
   if (!includeReleases && !jobsPath) {
-    appsSnapshotCache = { ts: Date.now(), payload: out };
+    appsSnapshotCache = { ts: Date.now(), payload: out, ideStateSig: curIdeStateSig };
   }
   return out;
+}
+
+function getIdeConsoleStateFileSigSafe() {
+  try {
+    return getIdeConsoleStateSig();
+  } catch {
+    return "";
+  }
 }
 
 export async function syncAntigravityVaultIfDue({
@@ -764,6 +962,20 @@ export async function runManagedAppAction(action, payload = {}) {
           force: Boolean(payload.force),
         });
       }
+      if (payload.product === "codex" && typeof mod.fetchCodexReleaseToVault === "function") {
+        return mod.fetchCodexReleaseToVault({
+          monorepoRoot: MONOREPO_ROOT,
+          version: payload.version,
+          force: Boolean(payload.force),
+        });
+      }
+      if (payload.product === "claudeCode" && typeof mod.fetchClaudeCodeReleaseToVault === "function") {
+        return mod.fetchClaudeCodeReleaseToVault({
+          monorepoRoot: MONOREPO_ROOT,
+          version: payload.version,
+          force: Boolean(payload.force),
+        });
+      }
       const out = await mod.fetchAntigravityReleaseToVault({
         monorepoRoot: MONOREPO_ROOT,
         version: payload.version,
@@ -771,6 +983,63 @@ export async function runManagedAppAction(action, payload = {}) {
       });
       if (out?.ok !== false) ensureClosedSxsPatchedIfEnabled();
       return out;
+    },
+    "upgrade-cursor": async () => {
+      if (typeof mod.upgradeCursorFromVault !== "function") {
+        return { ok: false, error: "upgradeCursorFromVault helper unavailable" };
+      }
+      return mod.upgradeCursorFromVault({
+        monorepoRoot: MONOREPO_ROOT,
+        version: payload.version,
+        onlyIfIdle: payload.onlyIfIdle !== false,
+        silent: payload.silent !== false,
+        fetchIfMissing: payload.fetchIfMissing !== false,
+        dryRun: Boolean(payload.dryRun),
+      });
+    },
+    "upgrade-codex": async () => {
+      if (typeof mod.upgradeCodexCli !== "function") {
+        return { ok: false, error: "upgradeCodexCli helper unavailable" };
+      }
+      return mod.upgradeCodexCli({
+        monorepoRoot: MONOREPO_ROOT,
+        onlyIfIdle: payload.onlyIfIdle !== false,
+        dryRun: Boolean(payload.dryRun),
+      });
+    },
+    "upgrade-claude-code": async () => {
+      if (typeof mod.upgradeClaudeCodeCli !== "function") {
+        return { ok: false, error: "upgradeClaudeCodeCli helper unavailable" };
+      }
+      return mod.upgradeClaudeCodeCli({
+        monorepoRoot: MONOREPO_ROOT,
+        onlyIfIdle: payload.onlyIfIdle !== false,
+        dryRun: Boolean(payload.dryRun),
+      });
+    },
+    "verify-vault-checksums": async () => {
+      const chk =
+        typeof mod.verifyIdeVaultChecksumsAsync === "function"
+          ? await mod.verifyIdeVaultChecksumsAsync({ monorepoRoot: MONOREPO_ROOT })
+          : readVaultChecksumsCached(mod, false);
+      if (!chk) return { ok: false, error: "verifyIdeVaultChecksums helper unavailable" };
+      vaultChecksumsCache = { ts: Date.now(), payload: chk };
+      return {
+        ...chk,
+        message: chk.ok
+          ? `SHA-256 verified ${chk.verifiedCount}/${chk.totalFiles} archived vault file(s)`
+          : `Checksum alert: ${chk.corruptCount} corrupted, ${chk.missingCount} missing (${chk.verifiedCount}/${chk.totalFiles} valid)`,
+      };
+    },
+    "toggle-cursor-auto-upgrade": async () => {
+      const enabled = writeAutoUpgradeCursorWhenIdle(Boolean(payload.enabled));
+      return {
+        ok: true,
+        autoUpgradeCursorWhenIdle: enabled,
+        message: enabled
+          ? "Enabled Auto-Update Cursor When Idle (6h Vault Cron)"
+          : "Disabled Auto-Update Cursor When Idle (Manual Upgrade Only)",
+      };
     },
     "fetch-all-releases": async () => {
       if (payload.product === "cursor" && typeof mod.fetchCursorReleaseToVault === "function") {
@@ -785,6 +1054,34 @@ export async function runManagedAppAction(action, payload = {}) {
               ? `Cursor v${curOut.version} already archived`
               : `Archived Cursor v${curOut.version} to vault`
             : curOut?.error || "Cursor release download failed",
+        };
+      }
+      if (payload.product === "codex" && typeof mod.fetchCodexReleaseToVault === "function") {
+        const codexOut = await mod.fetchCodexReleaseToVault({
+          monorepoRoot: MONOREPO_ROOT,
+          force: Boolean(payload.force),
+        });
+        return {
+          ...codexOut,
+          message: codexOut?.ok
+            ? codexOut.alreadyArchived
+              ? `Codex CLI v${codexOut.version} already archived`
+              : `Archived Codex CLI v${codexOut.version} tarball to vault`
+            : codexOut?.error || "Codex release download failed",
+        };
+      }
+      if (payload.product === "claudeCode" && typeof mod.fetchClaudeCodeReleaseToVault === "function") {
+        const claudeOut = await mod.fetchClaudeCodeReleaseToVault({
+          monorepoRoot: MONOREPO_ROOT,
+          force: Boolean(payload.force),
+        });
+        return {
+          ...claudeOut,
+          message: claudeOut?.ok
+            ? claudeOut.alreadyArchived
+              ? `Claude Code v${claudeOut.version} already archived`
+              : `Archived Claude Code v${claudeOut.version} tarball to vault`
+            : claudeOut?.error || "Claude Code release download failed",
         };
       }
       const out = await mod.fetchAllPublicAntigravityReleases({
@@ -955,14 +1252,26 @@ export async function runManagedAppAction(action, payload = {}) {
         };
       }
       const status = readIdeVaultDriveJobStatus({ jobsPath: payload.jobsPath || null });
-      return status?.jobId
-        ? {
-            ok: true,
-            triggered: false,
-            ...status,
-            message: `${status.code}: ${status.syncedCount} synced (${status.remote})`,
-          }
-        : { ok: false, error: "JB0006 Folder Sync job not found" };
+      if (!status?.jobId) {
+        return { ok: false, error: "JB0006 Folder Sync job not found" };
+      }
+      if (typeof mod.triggerIdeVaultDriveSync === "function") {
+        const fired = await mod.triggerIdeVaultDriveSync({ monorepoRoot: MONOREPO_ROOT }).catch(() => null);
+        return {
+          ...status,
+          ...(fired || {}),
+          ok: fired ? fired.ok !== false : true,
+          message: fired?.triggered
+            ? `Triggered ${status.code}: syncing ${status.remote}`
+            : `${status.code}: ${status.syncedCount} synced (${status.remote})`,
+        };
+      }
+      return {
+        ok: true,
+        triggered: false,
+        ...status,
+        message: `${status.code}: ${status.syncedCount} synced (${status.remote})`,
+      };
     },
     "theme-apply": async () => {
       const res = runAntigravityThemeModAction("apply", payload.version ? { version: payload.version } : {});
@@ -996,6 +1305,58 @@ export async function runManagedAppAction(action, payload = {}) {
           ? `Reset ${payload.scopeKey} override to global (${res.config?.preset || "cyber-horizon"})`
           : `Saved Theme Mod preset (${res.config?.preset || "cyber-horizon"})`,
       };
+    },
+    "probe-flow-quota": async () => {
+      const fetchFn = typeof payload.fetchImpl === "function" ? payload.fetchImpl : fetch;
+      const resolvedQuota =
+        !payload.email && payload.version
+          ? getAntigravityQuotaForTarget({ version: payload.version })
+          : !payload.email
+            ? getAntigravityQuotaForTarget({})
+            : null;
+      const targetEmail = String(payload.email || resolvedQuota?.email || "").trim().toLowerCase();
+      if (!targetEmail) {
+        return { ok: false, error: "No bound email found for this Antigravity build" };
+      }
+      const p0010Port = Number(payload.p0010Port || process.env.IDE_CONSOLE_HOST_PORT || 6012);
+      try {
+        const resp = await fetchFn(`http://127.0.0.1:${p0010Port}/api/probe-veo3`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: targetEmail }),
+          signal: AbortSignal.timeout(30_000),
+        });
+        const data = await resp.json().catch(() => null);
+        invalidateAntigravityQuotaCache();
+        if (!resp.ok || !data?.ok) {
+          return {
+            ok: false,
+            email: targetEmail,
+            error: data?.veo3Error || data?.error || `Flow Credits probe failed (HTTP ${resp.status})`,
+          };
+        }
+        const rem =
+          data.flowCredits != null && Number.isFinite(Number(data.flowCredits))
+            ? Number(data.flowCredits).toLocaleString("en-US")
+            : null;
+        const lim =
+          data.flowCreditsLimit != null && Number.isFinite(Number(data.flowCreditsLimit)) && Number(data.flowCreditsLimit) > 0
+            ? Number(data.flowCreditsLimit).toLocaleString("en-US")
+            : null;
+        const label = rem ? (lim ? `${rem} / ${lim}` : `${rem} credits`) : "updated";
+        return {
+          ...data,
+          ok: true,
+          message: `Probed Flow Credits for ${targetEmail}: ${label}`,
+        };
+      } catch (err) {
+        return {
+          ok: false,
+          p0010Offline: true,
+          email: targetEmail,
+          error: `IDE Console (:${p0010Port}) unreachable: ${err?.message || String(err)}`,
+        };
+      }
     },
   };
 
