@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-12-20 - Eliminate 60-process schtasks fallback storm and normalize benign Task Scheduler codes
+
+- Version: `3.1.334`
+- Timestamp: 2026-12-20 17:12 (UTC+7)
+- Type: Patch
+- Status: Verified
+
+### Changes
+
+- Replace 60-process concurrent schtasks fallback in host/windows.mjs with a single verbose /FO LIST /V query, raise COM batch timeout to 7.5s, and normalize benign IgnoreNew (0x800710e0), not-yet-run (267011), and terminate (1073807364) codes.
+
+### Verification
+
+- verify-js-undeclared-identifiers (OK 19 files); normalizeSchtaskLastResult unit test PASS; :6010/api/tasks live probe
+
+---
 ## 2026-12-15 - Use toolRequire in P0001 vite.config.ts and sync live hot-reload clock
 
 - Version: `3.1.333`
