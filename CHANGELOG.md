@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-12-20 - Align syncIdeConsoleAccountCredits encrypted quota round-trip test with legacy stub guard
+
+- Version: `3.1.335`
+- Timestamp: 2026-12-20 18:34 (UTC+7)
+- Type: Patch
+- Status: Verified
+
+### Changes
+
+- Verify both legacy 500/50000 stub rejection (ignoredLegacyStub=true) and google_one_ai encrypted acc-enc.json round-trip in host/desk-host.test.mjs so full P0001 host test suite passes 79/79.
+
+### Verification
+
+- host/desk-host.test.mjs (79/79 PASS); verify-js-undeclared-identifiers (OK 19 files)
+
+---
 ## 2026-12-20 - Eliminate 60-process schtasks fallback storm and normalize benign Task Scheduler codes
 
 - Version: `3.1.334`

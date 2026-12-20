@@ -3103,10 +3103,21 @@ test("antigravity-theme-mod adapter manages config persistence, safe apply/resto
   assert.equal(encMap.get("enc@example.com")?.geminiPct, 39);
   assert.equal(encMap.get("enc@example.com")?.tierLabel, "Google AI Ultra");
 
+  const legacyStubSync = syncIdeConsoleAccountCredits({
+    email: "enc@example.com",
+    aiCredits: 500,
+    aiCreditsLimit: 50000,
+    ideConsoleDir: tmpIdeDir,
+  });
+  assert.equal(legacyStubSync.ok, true);
+  assert.equal(legacyStubSync.updated, false);
+  assert.equal(legacyStubSync.ignoredLegacyStub, true);
+
   const encSync = syncIdeConsoleAccountCredits({
     email: "enc@example.com",
     aiCredits: 500,
     aiCreditsLimit: 50000,
+    creditsSource: "google_one_ai",
     ideConsoleDir: tmpIdeDir,
   });
   assert.equal(encSync.ok, true);
