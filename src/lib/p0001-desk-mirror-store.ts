@@ -2,7 +2,6 @@ import {
   clearDirectorySyncWatermark,
   createDirectoryIdbStore,
   createDirectoryMirrorStore,
-  createIdbHintTracker,
   createSessionTtlStamp,
   maxDirectoryUpdatedAt,
   mergeDirectoryRowsById,
@@ -35,7 +34,6 @@ export const P0001_LS_SLIM_JOB_LOG_LIMIT = 25;
 export const P0001_LS_SLIM_JOB_OUTPUT_CHARS = 1024;
 export const P0001_LS_SLIM_DRIVE_LOG_LIMIT = 20;
 const P0001_LS_MAX_ROWS = 500;
-const p0001IdbHints = createIdbHintTracker({ maxRows: P0001_LS_MAX_ROWS });
 
 const P0001_IDB_STORES = ["jobs", "drives", "runners"] as const;
 
@@ -204,10 +202,9 @@ export const p0001JobsMirrorStore: DirectoryMirrorStore<SyncJob> = createDirecto
   persistMode: "immediate",
   localStorageMaxRows: P0001_LS_MAX_ROWS,
   deferMutationsUntilHydrated: true,
-  hasColdStore: () => p0001IdbHints.has(P0001_JOBS_LS_KEY),
+  hasColdStore: "auto",
   persistIdb: (slimRows) => {
     const fullRows = slimRows.map((slim) => fullJobsById.get(slim.id) ?? slim);
-    p0001IdbHints.sync(P0001_JOBS_LS_KEY, fullRows.length);
     void p0001JobsIdbStore.writeBulk(P0001_MIRROR_USER_SCOPE, fullRows);
   },
 });
@@ -220,13 +217,12 @@ export const p0001DrivesMirrorStore: DirectoryMirrorStore<P0001DriveMirrorRow> =
     persistMode: "immediate",
     localStorageMaxRows: P0001_LS_MAX_ROWS,
     deferMutationsUntilHydrated: true,
-    hasColdStore: () => p0001IdbHints.has(P0001_DRIVES_LS_KEY),
+    hasColdStore: "auto",
     persistIdb: (slimRows) => {
       const fullRows = slimRows.map((slim) => {
         const full = fullDrivesByName.get(slim.name);
         return full ? toDriveMirrorRow(full) : slim;
       });
-      p0001IdbHints.sync(P0001_DRIVES_LS_KEY, fullRows.length);
       void p0001DrivesIdbStore.writeBulk(P0001_MIRROR_USER_SCOPE, fullRows);
     },
   });
@@ -239,10 +235,9 @@ export const p0001RunnersMirrorStore: DirectoryMirrorStore<RunnerRow> =
     persistMode: "immediate",
     localStorageMaxRows: P0001_LS_MAX_ROWS,
     deferMutationsUntilHydrated: true,
-    hasColdStore: () => p0001IdbHints.has(P0001_RUNNERS_LS_KEY),
+    hasColdStore: "auto",
     persistIdb: (rows) => {
       const fullRows = rows.map((row) => fullRunnersById.get(row.id) ?? row);
-      p0001IdbHints.sync(P0001_RUNNERS_LS_KEY, fullRows.length);
       void p0001RunnersIdbStore.writeBulk(P0001_MIRROR_USER_SCOPE, fullRows);
     },
   });
