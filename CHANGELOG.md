@@ -1,5 +1,37 @@
 # Changelog
 
+## 2026-12-21 - Use createIdbHintTracker SSOT helper in P0001 mirror store
+
+- Version: `3.1.337`
+- Timestamp: 2026-12-21 17:15 (UTC+7)
+- Type: Patch
+- Status: Verified
+
+### Changes
+
+- Replace inline IDB hint helpers with @tool-workspace/hub-sync-core createIdbHintTracker.
+
+### Verification
+
+- pnpm --dir Tool/P0001-Desk-Console exec tsc --noEmit
+
+---
+## 2026-12-21 - Standardize P0001 IDB mirror stores with pre-hydration guard
+
+- Version: `3.1.336`
+- Timestamp: 2026-12-21 17:04 (UTC+7)
+- Type: Patch
+- Status: Verified
+
+### Changes
+
+- Enable localStorageMaxRows=500, deferMutationsUntilHydrated, hasColdStore IDB hints, hydrate(), and markHydrated() on P0001 Jobs/Drives/Runners stores.
+
+### Verification
+
+- pnpm --dir Tool/P0001-Desk-Console run typecheck
+
+---
 ## 2026-12-20 - Align syncIdeConsoleAccountCredits encrypted quota round-trip test with legacy stub guard
 
 - Version: `3.1.335`

@@ -2,6 +2,7 @@ import {
   clearDirectorySyncWatermark,
   createDirectoryIdbStore,
   createDirectoryMirrorStore,
+  createIdbHintTracker,
   createSessionTtlStamp,
   maxDirectoryUpdatedAt,
   mergeDirectoryRowsById,
@@ -33,6 +34,8 @@ export const P0001_RUNNERS_MIRROR_CHANGE_EVENT = "p0001-runners-mirror-change";
 export const P0001_LS_SLIM_JOB_LOG_LIMIT = 25;
 export const P0001_LS_SLIM_JOB_OUTPUT_CHARS = 1024;
 export const P0001_LS_SLIM_DRIVE_LOG_LIMIT = 20;
+const P0001_LS_MAX_ROWS = 500;
+const p0001IdbHints = createIdbHintTracker({ maxRows: P0001_LS_MAX_ROWS });
 
 const P0001_IDB_STORES = ["jobs", "drives", "runners"] as const;
 
@@ -199,8 +202,12 @@ export const p0001JobsMirrorStore: DirectoryMirrorStore<SyncJob> = createDirecto
   slimRow: slimP0001SyncJob,
   changeEvent: P0001_JOBS_MIRROR_CHANGE_EVENT,
   persistMode: "immediate",
+  localStorageMaxRows: P0001_LS_MAX_ROWS,
+  deferMutationsUntilHydrated: true,
+  hasColdStore: () => p0001IdbHints.has(P0001_JOBS_LS_KEY),
   persistIdb: (slimRows) => {
     const fullRows = slimRows.map((slim) => fullJobsById.get(slim.id) ?? slim);
+    p0001IdbHints.sync(P0001_JOBS_LS_KEY, fullRows.length);
     void p0001JobsIdbStore.writeBulk(P0001_MIRROR_USER_SCOPE, fullRows);
   },
 });
@@ -211,11 +218,15 @@ export const p0001DrivesMirrorStore: DirectoryMirrorStore<P0001DriveMirrorRow> =
     slimRow: slimP0001DriveMirrorRow,
     changeEvent: P0001_DRIVES_MIRROR_CHANGE_EVENT,
     persistMode: "immediate",
+    localStorageMaxRows: P0001_LS_MAX_ROWS,
+    deferMutationsUntilHydrated: true,
+    hasColdStore: () => p0001IdbHints.has(P0001_DRIVES_LS_KEY),
     persistIdb: (slimRows) => {
       const fullRows = slimRows.map((slim) => {
         const full = fullDrivesByName.get(slim.name);
         return full ? toDriveMirrorRow(full) : slim;
       });
+      p0001IdbHints.sync(P0001_DRIVES_LS_KEY, fullRows.length);
       void p0001DrivesIdbStore.writeBulk(P0001_MIRROR_USER_SCOPE, fullRows);
     },
   });
@@ -226,8 +237,12 @@ export const p0001RunnersMirrorStore: DirectoryMirrorStore<RunnerRow> =
     slimRow: (row) => row,
     changeEvent: P0001_RUNNERS_MIRROR_CHANGE_EVENT,
     persistMode: "immediate",
+    localStorageMaxRows: P0001_LS_MAX_ROWS,
+    deferMutationsUntilHydrated: true,
+    hasColdStore: () => p0001IdbHints.has(P0001_RUNNERS_LS_KEY),
     persistIdb: (rows) => {
       const fullRows = rows.map((row) => fullRunnersById.get(row.id) ?? row);
+      p0001IdbHints.sync(P0001_RUNNERS_LS_KEY, fullRows.length);
       void p0001RunnersIdbStore.writeBulk(P0001_MIRROR_USER_SCOPE, fullRows);
     },
   });
@@ -528,11 +543,12 @@ export function readCachedP0001Jobs(): SyncJob[] {
   return hydrated;
 }
 
-function commitJobsToMirror(jobs: SyncJob[]): void {
+function commitJobsToMirror(jobs: SyncJob[], opts?: { hydrateOnly?: boolean }): void {
   fullJobsById.clear();
   for (const job of jobs) fullJobsById.set(job.id, job);
   fullJobsRamCache = jobs;
-  p0001JobsMirrorStore.write(jobs);
+  if (opts?.hydrateOnly) p0001JobsMirrorStore.hydrate(jobs);
+  else p0001JobsMirrorStore.write(jobs);
   lastKnownJobsRaw = safeReadLocalRaw(P0001_JOBS_LS_KEY);
 }
 
@@ -641,7 +657,7 @@ export async function hydrateP0001JobsMirror(): Promise<SyncJob[]> {
       const idbRows = await p0001JobsIdbStore.readAll(P0001_MIRROR_USER_SCOPE);
       if (!idbRows.length) return current;
       if (!current.length) {
-        commitJobsToMirror(idbRows);
+        commitJobsToMirror(idbRows, { hydrateOnly: true });
         advanceP0001ScopeWatermark(
           "jobs",
           idbRows.map((j) => ({ id: j.id, updated_at: resolveJobWatermark(j) })),
@@ -682,6 +698,7 @@ export async function hydrateP0001JobsMirror(): Promise<SyncJob[]> {
       }
       return current;
     } finally {
+      p0001JobsMirrorStore.markHydrated();
       jobsHydrateInFlight = null;
     }
   })();
@@ -721,11 +738,13 @@ export function readCachedP0001Drives(): DriveAccount[] {
   return fullDrivesRamCache;
 }
 
-function commitDrivesToMirror(accounts: DriveAccount[]): void {
+function commitDrivesToMirror(accounts: DriveAccount[], opts?: { hydrateOnly?: boolean }): void {
   fullDrivesByName.clear();
   for (const acc of accounts) fullDrivesByName.set(acc.name, acc);
   fullDrivesRamCache = accounts;
-  p0001DrivesMirrorStore.write(accounts.map(toDriveMirrorRow));
+  const rows = accounts.map(toDriveMirrorRow);
+  if (opts?.hydrateOnly) p0001DrivesMirrorStore.hydrate(rows);
+  else p0001DrivesMirrorStore.write(rows);
   writeLegacyDriveIdentities(accounts);
   lastKnownDrivesRaw = safeReadLocalRaw(P0001_DRIVES_LS_KEY);
 }
@@ -856,7 +875,7 @@ export async function hydrateP0001DrivesMirror(): Promise<DriveAccount[]> {
       if (!idbRows.length) return current;
       const idbAccounts: DriveAccount[] = idbRows.map(({ id: _id, ...rest }) => rest);
       if (!current.length) {
-        commitDrivesToMirror(idbAccounts);
+        commitDrivesToMirror(idbAccounts, { hydrateOnly: true });
         advanceP0001ScopeWatermark(
           "drives",
           idbAccounts.map((a) => ({ id: a.name, updated_at: resolveDriveWatermark(a) })),
@@ -904,6 +923,7 @@ export async function hydrateP0001DrivesMirror(): Promise<DriveAccount[]> {
       }
       return current;
     } finally {
+      p0001DrivesMirrorStore.markHydrated();
       drivesHydrateInFlight = null;
     }
   })();
@@ -936,11 +956,12 @@ export function readCachedP0001Runners(): RunnerRow[] {
   return hydrated;
 }
 
-function commitRunnersToMirror(rows: RunnerRow[]): void {
+function commitRunnersToMirror(rows: RunnerRow[], opts?: { hydrateOnly?: boolean }): void {
   fullRunnersById.clear();
   for (const row of rows) fullRunnersById.set(row.id, row);
   fullRunnersRamCache = rows;
-  p0001RunnersMirrorStore.write(rows);
+  if (opts?.hydrateOnly) p0001RunnersMirrorStore.hydrate(rows);
+  else p0001RunnersMirrorStore.write(rows);
   lastKnownRunnersRaw = safeReadLocalRaw(P0001_RUNNERS_LS_KEY);
 }
 
@@ -1045,7 +1066,7 @@ export async function hydrateP0001RunnersMirror(): Promise<RunnerRow[]> {
       const idbRows = await p0001RunnersIdbStore.readAll(P0001_MIRROR_USER_SCOPE);
       if (!idbRows.length) return current;
       if (!current.length) {
-        commitRunnersToMirror(idbRows);
+        commitRunnersToMirror(idbRows, { hydrateOnly: true });
         advanceP0001ScopeWatermark(
           "runners",
           idbRows.map((r) => ({ id: r.id, updated_at: resolveRunnerWatermark(r) })),
@@ -1062,6 +1083,7 @@ export async function hydrateP0001RunnersMirror(): Promise<RunnerRow[]> {
       }
       return reconciled.rows;
     } finally {
+      p0001RunnersMirrorStore.markHydrated();
       runnersHydrateInFlight = null;
     }
   })();
