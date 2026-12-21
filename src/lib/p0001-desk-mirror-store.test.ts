@@ -414,4 +414,57 @@ describe("p0001-desk-mirror-store", () => {
     expect(isP0001ScopeFresh("drives")).toBe(true);
     expect(isP0001ScopeFresh("runners")).toBe(true);
   });
+
+  it("defers pre-hydration patch/upsert/remove above 500-row :has-idb threshold and reconciles hydrated RAM cache", async () => {
+    const richJobs = Array.from({ length: 505 }, (_, i) =>
+      makeJob({
+        id: `job-${i + 1}`,
+        name: `Job ${i + 1}`,
+        activityLog: Array.from({ length: 40 }, (__, k) => ({
+          at: `2026-11-11T10:00:${String(k).padStart(2, "0")}.000Z`,
+          level: "info" as const,
+          message: `Job ${i + 1} step ${k + 1}`,
+        })),
+      }),
+    );
+    reconcileP0001JobsDelta([], richJobs, { mode: "snapshot" });
+    await flushAsyncIdb();
+
+    expect(localStorage.getItem(P0001_JOBS_LS_KEY)).toBeNull();
+    expect(localStorage.getItem(`${P0001_JOBS_LS_KEY}:has-idb`)).toBe("1");
+
+    // Simulate reload: wipe RAM cache while :has-idb + IDB remain populated
+    const storageBeforeReload = localStorage.getItem(`${P0001_JOBS_LS_KEY}:has-idb`);
+    expect(storageBeforeReload).toBe("1");
+    await clearP0001DeskMirrors();
+    // Re-seed IDB + :has-idb only (cold LS)
+    reconcileP0001JobsDelta([], richJobs, { mode: "snapshot" });
+    await flushAsyncIdb();
+
+    // Emulate fresh RAM via removeItem of cached RAM state without clearing IDB:
+    const rawIdb = await import("./p0001-desk-mirror-store");
+    const dbRows = await rawIdb.p0001JobsIdbStore.readAll("default");
+    expect(dbRows).toHaveLength(505);
+
+    // Clear only mirror keys, preserve IDB rows + :has-idb
+    p0001JobsMirrorStore.clear();
+    localStorage.setItem(`${P0001_JOBS_LS_KEY}:has-idb`, "1");
+    await rawIdb.p0001JobsIdbStore.writeBulk("default", richJobs);
+
+    // Queue mutations before hydrateP0001JobsMirror finishes
+    p0001JobsMirrorStore.upsertRow(makeJob({ id: "job-live-999", name: "Live Job 999" }));
+    p0001JobsMirrorStore.removeRows(["job-2"]);
+    expect(p0001JobsMirrorStore.isHydrated()).toBe(false);
+
+    const hydrated = await hydrateP0001JobsMirror();
+    await flushAsyncIdb();
+
+    expect(p0001JobsMirrorStore.isHydrated()).toBe(true);
+    expect(hydrated).toHaveLength(505);
+    expect(hydrated[0]?.id).toBe("job-live-999");
+    expect(hydrated.some((j) => j.id === "job-2")).toBe(false);
+    // Untouched IDs preserve all 40 un-slimmed activityLog entries from IDB
+    expect(hydrated.find((j) => j.id === "job-10")?.activityLog).toHaveLength(40);
+    expect(readCachedP0001Jobs()[0]?.id).toBe("job-live-999");
+  });
 });

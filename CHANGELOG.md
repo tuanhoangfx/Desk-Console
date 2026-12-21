@@ -1,5 +1,37 @@
 # Changelog
 
+## 2026-12-21 - Reconcile post-hydrate replay cache via SSOT helper and add mirror race test
+
+- Version: `3.1.339`
+- Timestamp: 2026-12-21 18:03 (UTC+7)
+- Type: Patch
+- Status: Verified
+
+### Changes
+
+- Use @tool-workspace/hub-sync-core reconcileHydratedMirrorRows across P0001 Jobs/Drives/Runners stores, register test:mirror, and verify pre-hydration race.
+
+### Verification
+
+- pnpm --dir Tool/P0001-Desk-Console run test:mirror && pnpm --dir Tool/P0001-Desk-Console exec tsc --noEmit
+
+---
+## 2026-12-21 - Use hasColdStore auto hint in P0001 mirror store
+
+- Version: `3.1.338`
+- Timestamp: 2026-12-21 17:30 (UTC+7)
+- Type: Patch
+- Status: Verified
+
+### Changes
+
+- Switch P0001 Jobs/Drives/Runners stores to built-in createDirectoryMirrorStore hasColdStore: 'auto'.
+
+### Verification
+
+- pnpm --dir Tool/P0001-Desk-Console exec tsc --noEmit
+
+---
 ## 2026-12-21 - Use createIdbHintTracker SSOT helper in P0001 mirror store
 
 - Version: `3.1.337`

@@ -6,6 +6,7 @@ import {
   maxDirectoryUpdatedAt,
   mergeDirectoryRowsById,
   readDirectorySyncWatermark,
+  reconcileHydratedMirrorRows,
   writeDirectorySyncWatermark,
   type DirectoryIdbStore,
   type DirectoryMirrorStore,
@@ -538,13 +539,18 @@ export function readCachedP0001Jobs(): SyncJob[] {
   return hydrated;
 }
 
-function commitJobsToMirror(jobs: SyncJob[], opts?: { hydrateOnly?: boolean }): void {
+function commitJobsToMirror(jobs: SyncJob[], opts?: { hydrateOnly?: boolean }): SyncJob[] {
   fullJobsById.clear();
   for (const job of jobs) fullJobsById.set(job.id, job);
-  fullJobsRamCache = jobs;
-  if (opts?.hydrateOnly) p0001JobsMirrorStore.hydrate(jobs);
-  else p0001JobsMirrorStore.write(jobs);
+  if (opts?.hydrateOnly) {
+    p0001JobsMirrorStore.hydrate(jobs);
+    fullJobsRamCache = reconcileHydratedMirrorRows(jobs, p0001JobsMirrorStore, fullJobsById);
+  } else {
+    fullJobsRamCache = jobs;
+    p0001JobsMirrorStore.write(jobs);
+  }
   lastKnownJobsRaw = safeReadLocalRaw(P0001_JOBS_LS_KEY);
+  return fullJobsRamCache;
 }
 
 /**
@@ -652,12 +658,12 @@ export async function hydrateP0001JobsMirror(): Promise<SyncJob[]> {
       const idbRows = await p0001JobsIdbStore.readAll(P0001_MIRROR_USER_SCOPE);
       if (!idbRows.length) return current;
       if (!current.length) {
-        commitJobsToMirror(idbRows, { hydrateOnly: true });
+        const reconciled = commitJobsToMirror(idbRows, { hydrateOnly: true });
         advanceP0001ScopeWatermark(
           "jobs",
-          idbRows.map((j) => ({ id: j.id, updated_at: resolveJobWatermark(j) })),
+          reconciled.map((j) => ({ id: j.id, updated_at: resolveJobWatermark(j) })),
         );
-        return idbRows;
+        return reconciled;
       }
       // Reconcile IDB full rows into current RAM rows without clobbering newer SSE/poll updates
       const idbById = new Map(idbRows.map((row) => [row.id, row]));
@@ -733,15 +739,29 @@ export function readCachedP0001Drives(): DriveAccount[] {
   return fullDrivesRamCache;
 }
 
-function commitDrivesToMirror(accounts: DriveAccount[], opts?: { hydrateOnly?: boolean }): void {
+function commitDrivesToMirror(
+  accounts: DriveAccount[],
+  opts?: { hydrateOnly?: boolean },
+): DriveAccount[] {
   fullDrivesByName.clear();
   for (const acc of accounts) fullDrivesByName.set(acc.name, acc);
-  fullDrivesRamCache = accounts;
   const rows = accounts.map(toDriveMirrorRow);
-  if (opts?.hydrateOnly) p0001DrivesMirrorStore.hydrate(rows);
-  else p0001DrivesMirrorStore.write(rows);
-  writeLegacyDriveIdentities(accounts);
+  if (opts?.hydrateOnly) {
+    const fullMirrorById = new Map(rows.map((row) => [row.id, row]));
+    p0001DrivesMirrorStore.hydrate(rows);
+    const settled = reconcileHydratedMirrorRows(rows, p0001DrivesMirrorStore, fullMirrorById).map(
+      fromDriveMirrorRow,
+    );
+    fullDrivesByName.clear();
+    for (const acc of settled) fullDrivesByName.set(acc.name, acc);
+    fullDrivesRamCache = settled;
+  } else {
+    fullDrivesRamCache = accounts;
+    p0001DrivesMirrorStore.write(rows);
+  }
+  writeLegacyDriveIdentities(fullDrivesRamCache);
   lastKnownDrivesRaw = safeReadLocalRaw(P0001_DRIVES_LS_KEY);
+  return fullDrivesRamCache;
 }
 
 /**
@@ -870,12 +890,12 @@ export async function hydrateP0001DrivesMirror(): Promise<DriveAccount[]> {
       if (!idbRows.length) return current;
       const idbAccounts: DriveAccount[] = idbRows.map(({ id: _id, ...rest }) => rest);
       if (!current.length) {
-        commitDrivesToMirror(idbAccounts, { hydrateOnly: true });
+        const reconciled = commitDrivesToMirror(idbAccounts, { hydrateOnly: true });
         advanceP0001ScopeWatermark(
           "drives",
-          idbAccounts.map((a) => ({ id: a.name, updated_at: resolveDriveWatermark(a) })),
+          reconciled.map((a) => ({ id: a.name, updated_at: resolveDriveWatermark(a) })),
         );
-        return idbAccounts;
+        return reconciled;
       }
       const idbByName = new Map(idbAccounts.map((row) => [row.name, row]));
       let enriched = false;
@@ -951,13 +971,18 @@ export function readCachedP0001Runners(): RunnerRow[] {
   return hydrated;
 }
 
-function commitRunnersToMirror(rows: RunnerRow[], opts?: { hydrateOnly?: boolean }): void {
+function commitRunnersToMirror(rows: RunnerRow[], opts?: { hydrateOnly?: boolean }): RunnerRow[] {
   fullRunnersById.clear();
   for (const row of rows) fullRunnersById.set(row.id, row);
-  fullRunnersRamCache = rows;
-  if (opts?.hydrateOnly) p0001RunnersMirrorStore.hydrate(rows);
-  else p0001RunnersMirrorStore.write(rows);
+  if (opts?.hydrateOnly) {
+    p0001RunnersMirrorStore.hydrate(rows);
+    fullRunnersRamCache = reconcileHydratedMirrorRows(rows, p0001RunnersMirrorStore, fullRunnersById);
+  } else {
+    fullRunnersRamCache = rows;
+    p0001RunnersMirrorStore.write(rows);
+  }
   lastKnownRunnersRaw = safeReadLocalRaw(P0001_RUNNERS_LS_KEY);
+  return fullRunnersRamCache;
 }
 
 /**
@@ -1061,12 +1086,12 @@ export async function hydrateP0001RunnersMirror(): Promise<RunnerRow[]> {
       const idbRows = await p0001RunnersIdbStore.readAll(P0001_MIRROR_USER_SCOPE);
       if (!idbRows.length) return current;
       if (!current.length) {
-        commitRunnersToMirror(idbRows, { hydrateOnly: true });
+        const reconciled = commitRunnersToMirror(idbRows, { hydrateOnly: true });
         advanceP0001ScopeWatermark(
           "runners",
-          idbRows.map((r) => ({ id: r.id, updated_at: resolveRunnerWatermark(r) })),
+          reconciled.map((r) => ({ id: r.id, updated_at: resolveRunnerWatermark(r) })),
         );
-        return idbRows;
+        return reconciled;
       }
       const reconciled = reconcileP0001RunnersDelta(current, idbRows, {
         mode: "delta",
