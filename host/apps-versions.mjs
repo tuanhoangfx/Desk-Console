@@ -77,7 +77,110 @@ function getInspectorPath() {
 
 let cachedMod = null;
 let appsSnapshotCache = { ts: 0, payload: null, ideStateSig: "" };
+let appsSnapshotDiskLoaded = false;
+let appsSnapshotRefreshInFlight = null;
 let vaultChecksumsCache = { ts: 0, payload: null };
+const APPS_PROBE_CACHE_TTL_MS = 30_000;
+const APPS_SNAPSHOT_TTL_MS = 8_000;
+
+function getAppsSnapshotCacheFilePath() {
+  return path.join(dataRoot(), "apps-versions-cache.json");
+}
+
+function loadAppsSnapshotFromDiskOnce() {
+  if (appsSnapshotDiskLoaded) return;
+  appsSnapshotDiskLoaded = true;
+  if (appsSnapshotCache.payload) return;
+  try {
+    const p = getAppsSnapshotCacheFilePath();
+    if (!fs.existsSync(p)) return;
+    const raw = JSON.parse(fs.readFileSync(p, "utf8"));
+    if (raw && raw.payload && Array.isArray(raw.payload.rows) && raw.payload.rows.length > 0) {
+      appsSnapshotCache = {
+        ts: Number(raw.ts) || 0,
+        payload: raw.payload,
+        ideStateSig: String(raw.ideStateSig || ""),
+      };
+    }
+  } catch {
+    /* ignore corrupt cache */
+  }
+}
+
+function persistAppsSnapshotToDiskAsync(entry) {
+  try {
+    const p = getAppsSnapshotCacheFilePath();
+    fs.mkdirSync(path.dirname(p), { recursive: true });
+    const tmp = `${p}.tmp`;
+    fs.writeFile(tmp, JSON.stringify(entry), "utf8", (err) => {
+      if (err) return;
+      fs.rename(tmp, p, () => {});
+    });
+  } catch {
+    /* ignore */
+  }
+}
+let codexSxsInfoCache = { ts: 0, value: null };
+let nineRouterProbeCache = { ts: 0, value: null };
+let nineRouterProbeInFlight = null;
+
+function readCodexSxsInfoCached(mod, force = false) {
+  if (!force && codexSxsInfoCache.value && Date.now() - codexSxsInfoCache.ts < APPS_PROBE_CACHE_TTL_MS) {
+    return codexSxsInfoCache.value;
+  }
+  const value = (() => {
+    try {
+      const list = typeof mod?.inspectCodexSxsInstances === "function" ? mod.inspectCodexSxsInstances() : [];
+      const arr = Array.isArray(list) ? list : [];
+      return {
+        count: arr.length,
+        running: arr.filter((x) => x?.running === true).length,
+      };
+    } catch {
+      return { count: 0, running: 0 };
+    }
+  })();
+  codexSxsInfoCache = { ts: Date.now(), value };
+  return value;
+}
+
+async function probeNineRouterHealthCached(force = false) {
+  if (!force && nineRouterProbeCache.value && Date.now() - nineRouterProbeCache.ts < APPS_PROBE_CACHE_TTL_MS) {
+    return nineRouterProbeCache.value;
+  }
+  if (!force && nineRouterProbeInFlight) return nineRouterProbeInFlight;
+  const run = (async () => {
+    const probes = [
+      (async () => {
+        const r = await fetch("http://127.0.0.1:20128/api/health", { signal: AbortSignal.timeout(1200) });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return { ok: true, endpoint: "http://127.0.0.1:20128/v1", detail: "Local :20128 healthy" };
+      })(),
+      (async () => {
+        const r = await fetch("https://9router.infi28.com/api/health", { signal: AbortSignal.timeout(2000) });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return { ok: true, endpoint: "https://9router.infi28.com/v1", detail: "Lenovo Origin (9router.infi28.com) healthy" };
+      })(),
+    ];
+    try {
+      const hit = await Promise.any(probes);
+      nineRouterProbeCache = { ts: Date.now(), value: hit };
+      return hit;
+    } catch {
+      const miss = {
+        ok: false,
+        endpoint: "https://9router.infi28.com/v1",
+        detail: "9Router unreachable (:20128 & 9router.infi28.com)",
+      };
+      nineRouterProbeCache = { ts: Date.now(), value: miss };
+      return miss;
+    } finally {
+      nineRouterProbeInFlight = null;
+    }
+  })();
+  nineRouterProbeInFlight = run;
+  return run;
+}
 
 function readVaultChecksumsCached(mod, force = false) {
   if (!mod || typeof mod.verifyIdeVaultChecksums !== "function") return null;
@@ -300,7 +403,28 @@ function compareSemverDescLocal(a, b) {
   return String(b || "").localeCompare(String(a || ""));
 }
 
-export async function getManagedAppsSnapshot({ includeReleases = false, forceReleases = false, jobsPath = null } = {}) {
+export async function getManagedAppsSnapshot({ includeReleases = false, forceReleases = false, jobsPath = null, forceFresh = false } = {}) {
+  const swrEligible = !includeReleases && !forceReleases && !jobsPath && !forceFresh;
+  if (swrEligible) {
+    loadAppsSnapshotFromDiskOnce();
+    if (appsSnapshotCache.payload) {
+      const curIdeStateSig = getIdeConsoleStateFileSigSafe();
+      const ideStateChanged = curIdeStateSig !== appsSnapshotCache.ideStateSig;
+      if (ideStateChanged) {
+        invalidateAntigravityQuotaCache();
+      }
+      const isStale = ideStateChanged || Date.now() - appsSnapshotCache.ts >= APPS_SNAPSHOT_TTL_MS;
+      if (isStale && !appsSnapshotRefreshInFlight) {
+        appsSnapshotRefreshInFlight = getManagedAppsSnapshot({ forceFresh: true })
+          .catch(() => null)
+          .finally(() => {
+            appsSnapshotRefreshInFlight = null;
+          });
+      }
+      return appsSnapshotCache.payload;
+    }
+  }
+
   const mod = await loadInspectorModule();
   if (!mod) {
     return {
@@ -314,20 +438,8 @@ export async function getManagedAppsSnapshot({ includeReleases = false, forceRel
   }
 
   const curIdeStateSig = getIdeConsoleStateFileSigSafe();
-  const ideStateChanged = curIdeStateSig !== appsSnapshotCache.ideStateSig;
-  if (ideStateChanged) {
+  if (curIdeStateSig !== appsSnapshotCache.ideStateSig) {
     invalidateAntigravityQuotaCache();
-  }
-  const canServeCached =
-    !includeReleases &&
-    !forceReleases &&
-    !jobsPath &&
-    !ideStateChanged &&
-    appsSnapshotCache.payload &&
-    Date.now() - appsSnapshotCache.ts < 8000;
-  if (canServeCached) {
-    void warmAppsBackgroundProbesAsync(mod);
-    return appsSnapshotCache.payload;
   }
 
   const snapshot = mod.inspectLocalIdeInstallations({
@@ -549,6 +661,11 @@ export async function getManagedAppsSnapshot({ includeReleases = false, forceRel
   void scheduleDirectorySizeWarm(ideDirsToWarm).then((updated) => {
     if (updated) appsSnapshotCache = { ts: 0, payload: null };
   });
+
+  const [codexSxsInfo, nineRouterProbe] = [
+    readCodexSxsInfoCached(mod, false),
+    await probeNineRouterHealthCached(false),
+  ];
 
   const rows = [
     {
@@ -794,6 +911,8 @@ export async function getManagedAppsSnapshot({ includeReleases = false, forceRel
       pendingUpdatePresent: Boolean(codexOutdated),
       pendingFileName: codexOutdated && codexLatestVersion ? `v${codexLatestVersion}` : null,
       exePath: codexInst.exePath || null,
+      codexSxsCount: codexSxsInfo.count,
+      codexSxsRunning: codexSxsInfo.running,
       installerItems: codexInst.installerItems || [],
       stateSnapshots: [],
       vsixExtensions: [],
@@ -803,6 +922,7 @@ export async function getManagedAppsSnapshot({ includeReleases = false, forceRel
             ? "WinGet / Binary CLI"
             : "Credentials linked"
           : "CLI not detected",
+        codexSxsInfo.count > 0 ? `${codexSxsInfo.count} SxS (${codexSxsInfo.running} live)` : "",
         codexLatestVersion ? `Vault v${codexLatestVersion}` : "",
       ]
         .filter(Boolean)
@@ -854,10 +974,29 @@ export async function getManagedAppsSnapshot({ includeReleases = false, forceRel
       createdAt: statCreatedAtIso(claudeInst.exePath, checkedAt),
       updated: checkedAt,
     },
+    {
+      id: "app:9router",
+      name: "9Router Multi-Provider Proxy",
+      product: "9router",
+      kind: "service",
+      brandIconSrc: "/assets/brand-icons/9router.png",
+      version: null,
+      accountLabel: nineRouterProbe.endpoint,
+      installed: true,
+      isRunning: nineRouterProbe.ok,
+      status: nineRouterProbe.ok ? "Running" : "Down",
+      updatePinned: false,
+      aclLocked: false,
+      detail: nineRouterProbe.detail,
+      log: nineRouterProbe.ok ? "9Router proxy healthy" : "9Router offline",
+      createdAt: checkedAt,
+      updated: checkedAt,
+    },
     ...zaloRows,
   ];
 
   const driveVaultSync = readIdeVaultDriveJobStatus({ jobsPath });
+
   const vaultChecksums = readVaultChecksumsCached(mod, false);
 
   const out = {
@@ -881,7 +1020,9 @@ export async function getManagedAppsSnapshot({ includeReleases = false, forceRel
     snapshot,
   };
   if (!includeReleases && !jobsPath) {
-    appsSnapshotCache = { ts: Date.now(), payload: out, ideStateSig: curIdeStateSig };
+    const entry = { ts: Date.now(), payload: out, ideStateSig: curIdeStateSig };
+    appsSnapshotCache = entry;
+    persistAppsSnapshotToDiskAsync(entry);
   }
   return out;
 }
@@ -1358,7 +1499,98 @@ export async function runManagedAppAction(action, payload = {}) {
         };
       }
     },
+    "disable-antigravity-chat-sync": async () => {
+      if (typeof mod.disableAllAntigravityRemoteControlSync !== "function") {
+        return { ok: false, error: "disableAllAntigravityRemoteControlSync unavailable in inspector module" };
+      }
+      const res = await mod.disableAllAntigravityRemoteControlSync({ monorepoRoot: MONOREPO_ROOT });
+      return {
+        ...res,
+        ok: res?.ok !== false,
+        message: res?.message || "Locked Antigravity Cross-Device Chat Sync",
+      };
+    },
+    "purge-remote-instances": async () => {
+      const modPath = path.join(MONOREPO_ROOT, "Tool", "P0010-IDE-Console", "scripts", "lib", "antigravity-remote-instances.mjs");
+      if (!fs.existsSync(modPath)) {
+        return { ok: false, error: "antigravity-remote-instances.mjs not found" };
+      }
+      const rm = await import(pathToFileURL(modPath).href);
+      if (typeof rm.purgeStaleRemoteInstancesForAccounts !== "function") {
+        return { ok: false, error: "purgeStaleRemoteInstancesForAccounts unavailable" };
+      }
+      const res = await rm.purgeStaleRemoteInstancesForAccounts({ apply: true });
+      return {
+        ...res,
+        ok: res?.ok !== false,
+        message: res?.message || "Purged stale Antigravity remote device instances",
+      };
+    },
+    "sync-9router-health": async () => {
+      const p0010Port = Number(payload.p0010Port || process.env.IDE_CONSOLE_HOST_PORT || 6012);
+      try {
+        const resp = await fetch(`http://127.0.0.1:${p0010Port}/api/sync-9router-health`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload || {}),
+          signal: AbortSignal.timeout(25_000),
+        });
+        const data = await resp.json().catch(() => null);
+        return {
+          ...(data || {}),
+          ok: Boolean(resp.ok && data?.ok !== false),
+          message: data?.message || (resp.ok ? "Synced 9Router health" : `HTTP ${resp.status}`),
+        };
+      } catch (err) {
+        return { ok: false, error: `IDE Console (:${p0010Port}) unreachable: ${err?.message || String(err)}` };
+      }
+    },
+    "codex-sxs-fetch-all": async () => {
+      const p0010Port = Number(payload.p0010Port || process.env.IDE_CONSOLE_HOST_PORT || 6012);
+      try {
+        const resp = await fetch(`http://127.0.0.1:${p0010Port}/api/fetch-all-codex-releases`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload || {}),
+          signal: AbortSignal.timeout(60_000),
+        });
+        const data = await resp.json().catch(() => null);
+        return {
+          ...(data || {}),
+          ok: Boolean(resp.ok && data?.ok !== false),
+          message: data?.message || (resp.ok ? "Synced Codex SxS releases" : `HTTP ${resp.status}`),
+        };
+      } catch (err) {
+        return { ok: false, error: `IDE Console (:${p0010Port}) unreachable: ${err?.message || String(err)}` };
+      }
+    },
+    "codex-sxs-launch": async () => proxyP0010Post("/api/launch-codex-sxs", payload),
+    "codex-sxs-stop": async () => proxyP0010Post("/api/stop-codex-sxs", payload),
+    "codex-sxs-test-login": async () => proxyP0010Post("/api/test-codex-sxs-login", payload),
+    "codex-sxs-switch-account": async () => proxyP0010Post("/api/switch-codex-sxs-account", payload),
+    "codex-sxs-auto-failover": async () => proxyP0010Post("/api/auto-failover-codex-sxs", payload),
+    "upgrade-codex-cli": async () => proxyP0010Post("/api/upgrade-codex-cli", payload),
   };
+
+  async function proxyP0010Post(apiPath, body) {
+    const p0010Port = Number(body?.p0010Port || process.env.IDE_CONSOLE_HOST_PORT || 6012);
+    try {
+      const resp = await fetch(`http://127.0.0.1:${p0010Port}${apiPath}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body || {}),
+        signal: AbortSignal.timeout(45_000),
+      });
+      const data = await resp.json().catch(() => null);
+      return {
+        ...(data || {}),
+        ok: Boolean(resp.ok && data?.ok !== false),
+        message: data?.message || (resp.ok ? `${apiPath} ok` : `HTTP ${resp.status}`),
+      };
+    } catch (err) {
+      return { ok: false, error: `IDE Console (:${p0010Port}) unreachable: ${err?.message || String(err)}` };
+    }
+  }
 
   const fn = handlers[String(action || "").trim()];
   if (!fn) {

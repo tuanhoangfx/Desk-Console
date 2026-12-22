@@ -37,3 +37,6 @@ desk-host.env.json
 host/oauth-client.runtime.json
 .*.pid
 .*.state.json
+
+# SSOT binary & build artifact guards
+dist-deploy-*.tgz

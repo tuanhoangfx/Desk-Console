@@ -51,6 +51,11 @@ Write-Host "[P0001] smoke-packaged-shell-icon"
 node (Join-Path $PSScriptRoot "smoke-packaged-shell-icon.mjs")
 if ($LASTEXITCODE -ne 0) { throw "smoke-packaged-shell-icon failed" }
 
+. (Join-Path $ToolScripts "lib\desktop-authenticode.ps1")
+$signingEnabled = ($env:DESKTOP_RELEASE_SIGN -ne "0")
+$unpackedOnly = [bool]($Dir -or ($useFast -and -not $Publish -and -not $InstallProd))
+Invoke-DesktopAuthenticodeVerify -Code P0001 -RepoRoot $RepoRoot -ExeName "Desk Console.exe" -Version $pkgVersion -UnpackedOnly:$unpackedOnly -SigningEnabled $signingEnabled -DisabledReason "signing disabled via DESKTOP_RELEASE_SIGN=0"
+
 if ($Publish) {
   Assert-PackageVersionUnchanged -Expected $pkgVersion -Step "before P0001 post-release sync" -RepoRoot $RepoRoot
   $tag = "v$pkgVersion"

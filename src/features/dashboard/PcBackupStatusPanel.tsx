@@ -17,10 +17,11 @@ import {
   HubChromeActivityAge,
   HubPanel,
 } from "@tool-workspace/hub-ui";
-import { formatDiskBytesLabel, type PcBackupStatusPayload } from "../../lib/api";
+import { formatDiskBytesLabel, type PcBackupStatusPayload, type TaskRow } from "../../lib/api";
 
 type Props = {
   status: PcBackupStatusPayload | null;
+  workspaceBackupTask?: TaskRow | null;
   triggeringMode: "full" | "critical" | null;
   verifyingDrill?: boolean;
   startLayoutAction?: "backup" | "restore" | null;
@@ -72,6 +73,7 @@ function stepDotClass(status: string) {
 
 export function PcBackupStatusPanel({
   status,
+  workspaceBackupTask = null,
   triggeringMode,
   verifyingDrill = false,
   startLayoutAction = null,
@@ -340,8 +342,8 @@ export function PcBackupStatusPanel({
         ) : null}
       </div>
 
-      {/* 3 Target Health Cards */}
-      <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
+      {/* 4 Target Health Cards */}
+      <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-4">
         <div className="flex items-center justify-between gap-2 rounded-md border border-white/[0.06] bg-white/[0.02] px-2.5 py-2 text-xs">
           <div className="flex min-w-0 items-center gap-2">
             <HardDrive className="h-4 w-4 shrink-0 text-amber-300" aria-hidden />
@@ -400,6 +402,49 @@ export function PcBackupStatusPanel({
             {status?.offsiteLenovoOk ? `${status.offsiteLenovoRetained} kept` : "Pending"}
           </span>
         </div>
+
+        <button
+          type="button"
+          onClick={onOpenCron}
+          data-testid="pc-backup-github-card"
+          className="flex items-center justify-between gap-2 rounded-md border border-white/[0.06] bg-white/[0.02] px-2.5 py-2 text-left text-xs transition-colors hover:border-cyan-400/30 hover:bg-white/[0.04]"
+          title="Open DevWorkspaceBackup task in Cron"
+        >
+          <div className="flex min-w-0 items-center gap-2">
+            {(workspaceBackupTask?.largeFilesExcludedCount ?? 0) > 0 ? (
+              <ShieldAlert className="h-4 w-4 shrink-0 text-amber-400" aria-hidden />
+            ) : (
+              <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-400" aria-hidden />
+            )}
+            <div className="min-w-0">
+              <div className="truncate font-medium text-[var(--text)]">Workspace GitHub Backup</div>
+              <div className="truncate text-[11px] text-[var(--muted)]">
+                {workspaceBackupTask?.lastSummary || workspaceBackupTask?.schedule || "Every 12 hours"}
+              </div>
+            </div>
+          </div>
+          {workspaceBackupTask ? (
+            (workspaceBackupTask.largeFilesExcludedCount ?? 0) > 0 ? (
+              <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-amber-300">
+                <ShieldAlert className="h-3.5 w-3.5" aria-hidden />
+                {workspaceBackupTask.largeFilesExcludedCount} large skipped
+              </span>
+            ) : workspaceBackupTask.status === "Failed" ? (
+              <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-rose-300">
+                Failed
+              </span>
+            ) : (
+              <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-emerald-300">
+                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
+                {workspaceBackupTask.largeFilesExcludedCount === 0
+                  ? "0 large skipped"
+                  : workspaceBackupTask.status}
+              </span>
+            )
+          ) : (
+            <span className="shrink-0 text-xs font-semibold text-[var(--muted)]">Pending</span>
+          )}
+        </button>
       </div>
 
       {/* Live Log Tail */}

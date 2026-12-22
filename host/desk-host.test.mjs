@@ -3214,3 +3214,94 @@ test("normalizeSchtaskLastResult maps benign Task Scheduler codes (IgnoreNew 0x8
   assert.equal(normalizeSchtaskLastResult("1073807364", "Ready"), "0");
   assert.equal(normalizeSchtaskLastResult("1", "Ready"), "1");
 });
+
+test("GET /api/tasks attaches backup largeFilesExcludedCount telemetry to DevWorkspaceBackup row", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "desk-console-backup-telemetry-"));
+  const statePath = path.join(dir, "backup-state.json");
+  const prevStateEnv = process.env.DESK_BACKUP_STATE_FILE;
+  fs.writeFileSync(
+    statePath,
+    JSON.stringify({
+      ok: true,
+      repoCount: 24,
+      wipSyncedCount: 24,
+      largeFilesExcludedCount: 2,
+      lastSuccessAt: "2026-12-22T08:00:00.000Z",
+    }),
+    "utf8",
+  );
+  process.env.DESK_BACKUP_STATE_FILE = statePath;
+  process.env.DESK_CONSOLE_DATA = dir;
+  const server = createServer();
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const { port } = server.address();
+    const res = await fetch(`http://127.0.0.1:${port}/api/tasks`).then((r) => r.json());
+    assert.equal(res.ok, true);
+    const backupRow = (res.rows || []).find((r) => r.name === "DevWorkspaceBackup");
+    if (backupRow) {
+      assert.equal(backupRow.largeFilesExcludedCount, 2);
+      assert.match(backupRow.lastSummary, /24\/24 repos synced · 2 large \(>=45MB\) skipped/);
+    }
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    if (prevStateEnv === undefined) delete process.env.DESK_BACKUP_STATE_FILE;
+    else process.env.DESK_BACKUP_STATE_FILE = prevStateEnv;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("POST /api/tasks/DevWorkspaceBackup/run returns refreshed backup state telemetry immediately", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "desk-console-backup-run-"));
+  const statePath = path.join(dir, "backup-state.json");
+  const prevStateEnv = process.env.DESK_BACKUP_STATE_FILE;
+  fs.writeFileSync(
+    statePath,
+    JSON.stringify({
+      ok: true,
+      repoCount: 24,
+      wipSyncedCount: 23,
+      largeFilesExcludedCount: 1,
+      lastSuccessAt: "2026-12-22T07:00:00.000Z",
+    }),
+    "utf8",
+  );
+  process.env.DESK_BACKUP_STATE_FILE = statePath;
+  process.env.DESK_CONSOLE_DATA = dir;
+  const triggered = [];
+  const server = createServer({
+    runTaskImpl: async (name) => {
+      triggered.push(name);
+      fs.writeFileSync(
+        statePath,
+        JSON.stringify({
+          ok: true,
+          repoCount: 24,
+          wipSyncedCount: 24,
+          largeFilesExcludedCount: 0,
+          lastSuccessAt: "2026-12-22T08:30:00.000Z",
+        }),
+        "utf8",
+      );
+      return { ok: true, name, stdout: "SUCCESS: ran", stderr: "" };
+    },
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const { port } = server.address();
+    const res = await fetch(`http://127.0.0.1:${port}/api/tasks/DevWorkspaceBackup/run`, {
+      method: "POST",
+    }).then((r) => r.json());
+    assert.equal(res.ok, true);
+    assert.deepEqual(triggered, ["DevWorkspaceBackup"]);
+    if (res.task) {
+      assert.equal(res.task.largeFilesExcludedCount, 0);
+      assert.match(res.task.lastSummary, /24\/24 repos synced · 0 large \(>=45MB\) skipped/);
+    }
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    if (prevStateEnv === undefined) delete process.env.DESK_BACKUP_STATE_FILE;
+    else process.env.DESK_BACKUP_STATE_FILE = prevStateEnv;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

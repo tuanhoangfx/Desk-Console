@@ -54,6 +54,7 @@ function productLabel(row: ManagedAppRow): string {
   if (row.product === "cursor") return "Cursor";
   if (row.product === "codex") return "Codex CLI";
   if (row.product === "zalo") return "Zalo Desktop";
+  if (row.product === "9router") return "9Router (P0007)";
   return "Claude Code";
 }
 
@@ -64,6 +65,7 @@ function defaultBrandMeta(row: ManagedAppRow): { brandId?: HubBrandIconId; brand
   if (row.product === "cursor") return { brandId: "cursor" as HubBrandIconId };
   if (row.product === "codex") return { brandId: "openai" as HubBrandIconId };
   if (row.product === "claudeCode") return { brandId: "claude" as HubBrandIconId };
+  if (row.product === "9router") return { brandIconSrc: "/assets/brand-icons/9router.png" };
   return { brandIconSrc: "/assets/brand-icons/antigravity.svg" };
 }
 
@@ -551,6 +553,34 @@ export function AppsScreen() {
                   tone: "indigo",
                   disabled: busyAction !== null || driveVaultSync?.status === "running",
                   onClick: () => void runAction("sync-drive-vault"),
+                },
+                {
+                  key: "lock-chat-sync",
+                  label: "Lock Chat Sync",
+                  tone: "amber",
+                  disabled: busyAction !== null,
+                  onClick: () => void runAction("disable-antigravity-chat-sync"),
+                },
+                {
+                  key: "purge-remote-devices",
+                  label: "Purge Stale Devices",
+                  tone: "rose",
+                  disabled: busyAction !== null,
+                  onClick: () => void runAction("purge-remote-instances"),
+                },
+                {
+                  key: "sync-9router-health",
+                  label: "Sync 9Router Health",
+                  tone: "emerald",
+                  disabled: busyAction !== null,
+                  onClick: () => void runAction("sync-9router-health"),
+                },
+                {
+                  key: "codex-sxs-fetch-all",
+                  label: "Codex SxS Sync",
+                  tone: "sky",
+                  disabled: busyAction !== null,
+                  onClick: () => void runAction("codex-sxs-fetch-all"),
                 },
                 {
                   key: "restore-theme",

@@ -1,5 +1,69 @@
 # Changelog
 
+## 2026-12-22 - Serve disk SWR cache before loading inspector module
+
+- Version: `3.1.345`
+- Timestamp: 2026-12-22 19:20 (UTC+7)
+- Type: Patch
+- Status: Verified
+
+### Changes
+
+- Moved loadAppsSnapshotFromDiskOnce() ahead of loadInspectorModule() in getManagedAppsSnapshot, cutting fresh-process cold latency from 2844ms to 32ms (RAM warm 2ms).
+
+### Verification
+
+- FRESH_PROC_DISK_SWR_MS=32ms (rows=78), SECOND_MS=2ms, verify-js-undeclared-identifiers 129/129 OK
+
+---
+## 2026-12-22 - Add SWR disk cache to GET /api/apps/versions
+
+- Version: `3.1.344`
+- Timestamp: 2026-12-22 19:18 (UTC+7)
+- Type: Patch
+- Status: Verified
+
+### Changes
+
+- Persisted apps-versions-cache.json under dataRoot() and returned stale snapshot immediately while refreshing in background via singleflight, cutting repeat and post-restart latency under 1s.
+
+### Verification
+
+- verify-js-undeclared-identifiers (129/129 OK), getManagedAppsSnapshot PASS, verify-infi28-domain-parity OK, verify-electron-icon-config OK (6/6)
+
+---
+## 2026-12-22 - Switch 9Router probe to infi28.com with Promise.any and 30s TTL cache
+
+- Version: `3.1.343`
+- Timestamp: 2026-12-22 18:54 (UTC+7)
+- Type: Patch
+- Status: Verified
+
+### Changes
+
+- Replaced legacy 9router.infi.io.vn (HTTP 530) with canonical 9router.infi28.com (HTTP 200), probed :20128 and infi28.com in parallel via Promise.any, and added 30s TTL cache for nineRouterProbe and codexSxsInfo.
+
+### Verification
+
+- verify-js-undeclared-identifiers (129/129 OK), getManagedAppsSnapshot PASS
+
+---
+## 2026-12-22 - Migrate Codex SxS, Lock Chat Sync, Purge Devices, and 9Router to Apps
+
+- Version: `3.1.342`
+- Timestamp: 2026-12-22 17:16 (UTC+7)
+- Type: Patch
+- Status: Verified
+
+### Changes
+
+- Added 9router service row, Codex SxS counts, and proxy actions (Lock Chat Sync, Purge Stale Devices, Sync 9Router Health, Codex SxS) in P0001 Apps, hoisted codexSxsInfo/nineRouterProbe above rows array, and packaged synced desktop-host-kit.cjs.
+
+### Verification
+
+- tsc --noEmit (0 errors), verify-js-undeclared-identifiers (129/129 OK), desk-host.test.mjs (80/80 PASS after TDZ fix)
+
+---
 ## 2026-12-22 - Enable suppressWhenHotPatchCurrent on HubStagedAsarChip
 
 - Version: `3.1.341`

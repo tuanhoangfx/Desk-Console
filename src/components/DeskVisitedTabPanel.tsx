@@ -11,7 +11,7 @@ type Props = {
 
 /**
  * Keep-alive panel with `HUB_VISITED_INACTIVE_STYLE` (`content-visibility: hidden`) + `inert`
- * matching P0010 / HubVisitedTabPanel SSOT so parked tabs incur zero layout/paint cost.
+ * matching P0010 keep-alive tab panel SSOT so parked tabs incur zero layout/paint cost.
  */
 export const DeskVisitedTabPanel = memo(function DeskVisitedTabPanel({
   tabId,

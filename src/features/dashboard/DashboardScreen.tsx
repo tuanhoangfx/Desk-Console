@@ -1129,6 +1129,7 @@ export function DashboardScreen({ tabActive = true }: { tabActive?: boolean }) {
 
           <PcBackupStatusPanel
             status={pcBackup}
+            workspaceBackupTask={tasks.find((t) => t.name === "DevWorkspaceBackup") || null}
             triggeringMode={triggeringBackup}
             verifyingDrill={verifyingDrill}
             startLayoutAction={startLayoutAction}

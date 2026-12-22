@@ -58,7 +58,10 @@ export default defineConfig(({ command }) => ({
           norm.includes("/.ship/") ||
           norm.includes("/.git/") ||
           norm.includes("/.runtime/") ||
+          norm.endsWith("/package.json") ||
           norm.endsWith("/tool.manifest.json") ||
+          norm.endsWith("/release-notes.json") ||
+          norm.endsWith("/known-good.json") ||
           norm.endsWith("/CHANGELOG.md") ||
           norm.endsWith("/.vite-active-lease.txt") ||
           norm.endsWith(".log") ||

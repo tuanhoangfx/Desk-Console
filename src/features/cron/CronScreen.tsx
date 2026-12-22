@@ -74,6 +74,11 @@ function taskToDeskRow(
   const telemetryPrefix = [
     row.lastDurationMs != null ? `${row.lastDurationMs}ms` : "",
     row.lastFreedMb != null && row.lastFreedMb > 0 ? `${row.lastFreedMb} MB freed` : "",
+    row.largeFilesExcludedCount != null
+      ? row.largeFilesExcludedCount > 0
+        ? `${row.largeFilesExcludedCount} large (>=45MB) skipped`
+        : "0 large skipped"
+      : "",
   ]
     .filter(Boolean)
     .join(" · ");
@@ -88,7 +93,9 @@ function taskToDeskRow(
       ? inFlight.action === "stopping"
         ? "idle"
         : "active"
-      : taskStatusTone(normalizedStatus),
+      : row.largeFilesExcludedCount && row.largeFilesExcludedCount > 0 && /active/i.test(normalizedStatus)
+        ? "idle"
+        : taskStatusTone(normalizedStatus),
     extra: `task · ${engineTag} · ${telemetryPrefix ? `${telemetryPrefix} · ` : ""}${detailText}`,
     log: row.lastSummary || (telemetryPrefix ? `${telemetryPrefix} · ${detailText}` : detailText),
     activityLog: row.activityLog,

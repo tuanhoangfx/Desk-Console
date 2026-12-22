@@ -708,6 +708,29 @@ function writeCustomCronMeta(patch) {
   return next;
 }
 
+function readWorkspaceBackupTelemetry() {
+  const defaultPath = DEV_ROOT
+    ? path.join(DEV_ROOT, "Tool", "scripts", "out", "backup-push-all-state.json")
+    : path.resolve(
+        path.dirname(fileURLToPath(import.meta.url)),
+        "../../scripts/out/backup-push-all-state.json",
+      );
+  const statePath = String(process.env.DESK_BACKUP_STATE_FILE || "").trim() || defaultPath;
+  try {
+    if (!fs.existsSync(statePath)) return null;
+    const raw = JSON.parse(fs.readFileSync(statePath, "utf8"));
+    return {
+      ok: raw?.ok !== false,
+      repoCount: Number(raw?.repoCount || 0),
+      wipSyncedCount: Number(raw?.wipSyncedCount || 0),
+      largeFilesExcludedCount: Number(raw?.largeFilesExcludedCount || 0),
+      lastSuccessAt: raw?.lastSuccessAt || null,
+    };
+  } catch {
+    return null;
+  }
+}
+
 function normalizeCronTaskStatus(rawStatus, lastResult) {
   const s = String(rawStatus || "").trim();
   if (/disabled/i.test(s)) return "Disabled";
@@ -788,12 +811,21 @@ async function listAllCronTasks() {
       nextRun: `${schedule} · ${description}`,
     };
   });
+  const backupTelemetry = readWorkspaceBackupTelemetry();
   const schtaskRows = (await listDevTasks()).map((row) => {
     const meta = customMeta[row.name] || {};
     const lastResult = row.lastResult || "0";
     const lastRun = row.lastRun || bootIso;
     const schedule = meta.schedule || row.schedule || row.nextRun || "Scheduled";
     const description = meta.description || row.description || "Windows Task Scheduler (Dev-*)";
+    const isWorkspaceBackup = row.name === "DevWorkspaceBackup" && backupTelemetry;
+    const largeFilesExcludedCount = isWorkspaceBackup
+      ? backupTelemetry.largeFilesExcludedCount
+      : undefined;
+    const backupSummary = isWorkspaceBackup
+      ? `${backupTelemetry.wipSyncedCount}/${backupTelemetry.repoCount} repos synced · ${backupTelemetry.largeFilesExcludedCount} large (>=45MB) skipped · exit ${lastResult}`
+      : "";
+    const resolvedLastSummary = backupSummary || meta.lastSummary || `exit ${lastResult} · ${schedule}`;
     const histEntries = opsHist
       .filter((h) => String(h.targetId || "").toLowerCase() === String(row.name || "").toLowerCase())
       .slice(0, 10)
@@ -805,7 +837,7 @@ async function listAllCronTasks() {
     if (histEntries.length === 0) {
       histEntries.push({
         at: lastRun,
-        message: meta.lastSummary || `exit ${lastResult} · ${schedule} · ${description}`,
+        message: backupSummary || meta.lastSummary || `exit ${lastResult} · ${schedule} · ${description}`,
         actor: { label: "Task Scheduler", source: "system" },
       });
     }
@@ -817,7 +849,8 @@ async function listAllCronTasks() {
       lastResult,
       lastDurationMs: meta.lastDurationMs ?? null,
       lastFreedMb: meta.lastFreedMb ?? null,
-      lastSummary: meta.lastSummary || `exit ${lastResult} · ${schedule}`,
+      lastSummary: resolvedLastSummary,
+      ...(largeFilesExcludedCount !== undefined ? { largeFilesExcludedCount } : {}),
       activityLog: histEntries.slice(0, 15),
       schedule,
       scheduleType: meta.scheduleType || undefined,
@@ -1545,7 +1578,7 @@ async function verifyDeskHubRequest(req, { requireAuth = false } = {}) {
   return { ok: true, status: 200, source: "none", hubUser: null };
 }
 
-async function handle(req, res) {
+async function handle(req, res, serverOpts = {}) {
   const url = new URL(req.url || "/", `http://${HOST}:${PORT}`);
   const { pathname } = url;
   const method = req.method || "GET";
@@ -2446,7 +2479,8 @@ async function handle(req, res) {
         const t0 = Date.now();
         appendTerminalLine(name, "task", opsConsoleCmd(`schtasks /Run /TN "${name}"`));
         pollTaskTerminalFeedback(name);
-        const body = await runTask(name);
+        const runTaskFn = typeof serverOpts?.runTaskImpl === "function" ? serverOpts.runTaskImpl : runTask;
+        const body = await runTaskFn(name);
         const durationMs = Math.max(1, Date.now() - t0);
         const existingMeta = readCustomCronMeta()[name] || {};
         writeCustomCronMeta({
@@ -2464,7 +2498,9 @@ async function handle(req, res) {
           ok: true,
           message: `Task ${name} started (${durationMs}ms)`,
         });
-        return json(res, 200, { ...body, durationMs });
+        const rows = await listAllCronTasks();
+        const task = rows.find((r) => String(r.name || "").toLowerCase() === name.toLowerCase()) || null;
+        return json(res, 200, { ...body, durationMs, ...(task ? { task } : {}) });
       }
       const body = isDaemon
         ? setBuiltinDaemonEnabled(name, action === "enable")
@@ -3226,9 +3262,9 @@ async function listRemoteFiles(remote, excludeText) {
   return task;
 }
 
-export function createServer() {
+export function createServer(serverOpts = {}) {
   return http.createServer((req, res) => {
-    handle(req, res).catch((err) => {
+    handle(req, res, serverOpts).catch((err) => {
       json(res, 500, { ok: false, error: "internal", message: String(err?.message || err) });
     });
   });

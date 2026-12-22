@@ -109,6 +109,7 @@ export type TaskRow = {
   lastDurationMs?: number | null;
   lastFreedMb?: number | null;
   lastSummary?: string;
+  largeFilesExcludedCount?: number;
   activityLog?: import("@tool-workspace/hub-ui").HubEntityLogEntry[];
   nextRun: string;
 };
@@ -925,8 +926,8 @@ export const deskApi = {
 export type ManagedAppRow = {
   id: string;
   name: string;
-  product: "antigravity" | "cursor" | "claudeCode" | "codex" | "zalo";
-  kind: "primary" | "sxs" | "cli" | "instance";
+  product: "antigravity" | "cursor" | "claudeCode" | "codex" | "zalo" | "9router";
+  kind: "primary" | "sxs" | "cli" | "instance" | "service";
   brandId?: string;
   brandIconSrc?: string;
   version: string | null;
@@ -999,6 +1000,8 @@ export type ManagedAppRow = {
   desktopShortcutExists?: boolean;
   startMenuShortcutExists?: boolean;
   isolatedHomeDir?: string | null;
+  codexSxsCount?: number;
+  codexSxsRunning?: number;
   installerItems?: Array<{ version: string; fileName: string; path: string; sizeBytes?: number; mtimeIso?: string }>;
   stateSnapshots?: Array<{ id: string; product: string; createdAt: string; reason: string; sizeBytes?: number }>;
   vsixExtensions?: Array<{ id: string; fileName: string; version: string; scope: string; path: string; sizeBytes?: number }>;
