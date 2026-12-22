@@ -1,6 +1,126 @@
 {
-  "generatedAt": "2026-12-15T16:46:34.038Z",
+  "generatedAt": "2026-12-22T07:44:09.643Z",
   "entries": [
+    {
+      "version": "3.1.341",
+      "date": "2026-12-22",
+      "at": "2026-12-22T14:44:00+07:00",
+      "title": "Enable suppressWhenHotPatchCurrent on HubStagedAsarChip",
+      "bullets": [
+        "Suppress redundant Restart pill on Desk Console header when hotPatchVersion already matches stagedVersion."
+      ],
+      "kind": "improve",
+      "userTitle": "Enable suppress When Hot Patch Current on Hub Staged Asar Chip",
+      "userSummary": "",
+      "userHighlights": [
+        "Suppress redundant Restart pill on Desk Console header when hot Patch Version already matches sta…"
+      ]
+    },
+    {
+      "version": "3.1.340",
+      "date": "2026-12-22",
+      "at": "2026-12-22T14:39:00+07:00",
+      "title": "Add in-place patchRow pre-hydration race test coverage",
+      "bullets": [
+        "Extend p0001-desk-mirror-store.test.ts to assert queued patchRow updates survive IDB hydrate() and sync RAM cache."
+      ],
+      "kind": "improve",
+      "userTitle": "Add in-place patch Row pre-hydration race test coverage",
+      "userSummary": "",
+      "userHighlights": [
+        "Extend to assert queued patch Row updates survive IDB hydrate and sync RAM cache."
+      ]
+    },
+    {
+      "version": "3.1.339",
+      "date": "2026-12-21",
+      "at": "2026-12-21T18:03:00+07:00",
+      "title": "Reconcile post-hydrate replay cache via SSOT helper and add mirror race test",
+      "bullets": [
+        "Use @tool-workspace/hub-sync-core reconcileHydratedMirrorRows across P0001 Jobs/Drives/Runners stores, register test:mirror, and verify pre-hydration race."
+      ],
+      "kind": "improve",
+      "userTitle": "Reconcile post-hydrate replay cache via shared UI helper and add mirr…",
+      "userSummary": "",
+      "userHighlights": [
+        "Use @tool-workspace hub-sync-core reconcile Hydrated Mirror Rows across P0001 Jobs Drives Runners…"
+      ]
+    },
+    {
+      "version": "3.1.338",
+      "date": "2026-12-21",
+      "at": "2026-12-21T17:30:00+07:00",
+      "title": "Use hasColdStore auto hint in P0001 mirror store",
+      "bullets": [
+        "Switch P0001 Jobs/Drives/Runners stores to built-in createDirectoryMirrorStore hasColdStore: 'auto'."
+      ],
+      "kind": "improve",
+      "userTitle": "Use has Cold Store auto hint in P0001 mirror store",
+      "userSummary": "",
+      "userHighlights": [
+        "Switch P0001 Jobs Drives Runners stores to built-in create Directory Mirror Store has Cold Store:…"
+      ]
+    },
+    {
+      "version": "3.1.337",
+      "date": "2026-12-21",
+      "at": "2026-12-21T17:15:00+07:00",
+      "title": "Use createIdbHintTracker SSOT helper in P0001 mirror store",
+      "bullets": [
+        "Replace inline IDB hint helpers with @tool-workspace/hub-sync-core createIdbHintTracker."
+      ],
+      "kind": "improve",
+      "userTitle": "Use create Idb Hint Tracker shared UI helper in P0001 mirror store",
+      "userSummary": "",
+      "userHighlights": [
+        "Replace inline IDB hint helpers with @tool-workspace hub-sync-core create Idb Hint Tracker."
+      ]
+    },
+    {
+      "version": "3.1.336",
+      "date": "2026-12-21",
+      "at": "2026-12-21T17:04:00+07:00",
+      "title": "Standardize P0001 IDB mirror stores with pre-hydration guard",
+      "bullets": [
+        "Enable localStorageMaxRows=500, deferMutationsUntilHydrated, hasColdStore IDB hints, hydrate(), and markHydrated() on P0001 Jobs/Drives/Runners stores."
+      ],
+      "kind": "improve",
+      "userTitle": "Standardize P0001 IDB mirror stores with pre-hydration guard",
+      "userSummary": "",
+      "userHighlights": [
+        "Enable local Storage Max Rows=500, defer Mutations Until Hydrated, has Cold Store IDB hints, hydr…"
+      ]
+    },
+    {
+      "version": "3.1.335",
+      "date": "2026-12-20",
+      "at": "2026-12-20T18:34:00+07:00",
+      "title": "Align syncIdeConsoleAccountCredits encrypted quota round-trip test with legacy stub guard",
+      "bullets": [
+        "Verify both legacy 500/50000 stub rejection (ignoredLegacyStub=true) and google_one_ai encrypted acc-enc.json round-trip in host/desk-host.test.mjs so full P0001 host test suite passes 79/79."
+      ],
+      "kind": "improve",
+      "userTitle": "Align sync Ide Console Account Credits encrypted quota round-trip tes…",
+      "userSummary": "",
+      "userHighlights": [
+        "Verify both legacy 500 50000 stub rejection and google one ai encrypted acc-enc.json round-trip i…"
+      ]
+    },
+    {
+      "version": "3.1.334",
+      "date": "2026-12-20",
+      "at": "2026-12-20T17:12:00+07:00",
+      "title": "Eliminate 60-process schtasks fallback storm and normalize benign Task Scheduler codes",
+      "bullets": [
+        "Replace 60-process concurrent schtasks fallback in host/windows.mjs with a single verbose /FO LIST /V query, raise COM batch timeout to 7.5s, and normalize benign IgnoreNew (0x800710e0), not-yet-run (267011), and terminate (1073807364) codes."
+      ],
+      "kind": "improve",
+      "userTitle": "Eliminate 60-process schtasks fallback storm and normalize benign Tas…",
+      "userSummary": "",
+      "userHighlights": [
+        "Replace 60-process concurrent schtasks fallback in with a single verbose FO LIST V query, raise C…"
+      ]
+    },
     {
       "version": "3.1.333",
       "date": "2026-12-15",
@@ -59,126 +179,6 @@
       "userSummary": "",
       "userHighlights": [
         "Wire api dev-worker-meta and ensure Dev Worker With Fallback into P0001 host ensure-dev vite.conf…"
-      ]
-    },
-    {
-      "version": "3.1.329",
-      "date": "2026-12-09",
-      "at": "2026-12-09T02:20:00+07:00",
-      "title": "Wire live /api/jobs active-work probe into staged-asar Restart lock",
-      "bullets": [
-        "Wire getDeskStagedBusyCount via fetchLocalJsonSafe against /api/jobs into both desktop-updater and control bridge so Restart locks safely while jobs run"
-      ],
-      "kind": "improve",
-      "userTitle": "Wire live api jobs active-work probe into staged-asar Restart lock",
-      "userSummary": "",
-      "userHighlights": [
-        "Wire get Desk Staged Busy Count via fetch Local Json Safe against api jobs into both desktop-upda…"
-      ]
-    },
-    {
-      "version": "3.1.328",
-      "date": "2026-12-08",
-      "at": "2026-12-08T16:31:00+07:00",
-      "title": "Use shared desktopHubFetch 401 token recovery and powerMonitor resume sync",
-      "bullets": [
-        "Migrate P0001 API client to desktopHubFetch and sync desktop-host-kit powerMonitor resume broadcast"
-      ],
-      "kind": "improve",
-      "userTitle": "Use shared desktop Hub Fetch 401 token recovery and power Monitor res…",
-      "userSummary": "",
-      "userHighlights": [
-        "Migrate P0001 API client to desktop Hub Fetch and sync desktop-host-kit power Monitor resume broa…"
-      ]
-    },
-    {
-      "version": "3.1.327",
-      "date": "2026-12-08",
-      "at": "2026-12-08T12:24:00+07:00",
-      "title": "Sync hub-desktop-host-kit hubAuth:diagnose and safe autoInstallOnAppQuit",
-      "bullets": [
-        "Sync updated hub-auth-relay.cjs (hubAuth:diagnose) and desktop-host-kit.cjs (canAutoInstallOnQuit) into P0001 with Auth gate update + diagnostics UI."
-      ],
-      "kind": "improve",
-      "userTitle": "Sync hub-desktop-host-kit hub Auth:diagnose and safe auto Install On…",
-      "userSummary": "",
-      "userHighlights": [
-        "Sync updated and into P0001 with Auth gate update + diagnostics UI."
-      ]
-    },
-    {
-      "version": "3.1.326",
-      "date": "2026-12-08",
-      "at": "2026-12-08T00:54:00+07:00",
-      "title": "Adopt shared hub-auth-relay from @dev/hub-desktop-host-kit",
-      "bullets": [
-        "Sync hub-auth-relay.cjs + desktop-host-kit.cjs into P0001 and expose hubDesktopAuth IPC relay in preload.cjs for auto-failover via mountHubApp()."
-      ],
-      "kind": "improve",
-      "userTitle": "Adopt shared hub-auth-relay from @dev hub-desktop-host-kit",
-      "userSummary": "",
-      "userHighlights": [
-        "Sync + into P0001 and expose hub Desktop Auth IPC relay in for auto-failover via mount Hub App ."
-      ]
-    },
-    {
-      "version": "3.1.325",
-      "date": "2026-12-07",
-      "at": "2026-12-07T23:43:00+07:00",
-      "title": "Embed preload-windows-hide V2 in desktop-host-kit and host server boot",
-      "bullets": [
-        "Auto-install preload-windows-hide V2 in @dev/hub-desktop-host-kit and host/server.mjs boot so all child CLI spawns inherit CREATE_NO_WINDOW before ESM bindings initialize."
-      ],
-      "kind": "improve",
-      "userTitle": "Embed preload-windows-hide V2 in desktop-host-kit and host server boot",
-      "userSummary": "",
-      "userHighlights": [
-        "Auto-install preload-windows-hide V2 in @dev hub-desktop-host-kit and boot so all child CLI spawn…"
-      ]
-    },
-    {
-      "version": "3.1.324",
-      "date": "2026-12-07",
-      "at": "2026-12-07T13:43:00+07:00",
-      "title": "Mobile detail modal SSOT standardization & PNG brand icon conversion",
-      "bullets": [
-        "Synced hub-mobile.css compact/split/scroll modal SSOT, cleaned per-tool modal overrides and custom overlays, and ensured all 803 mirrored brand-icons are genuine PNG bytes."
-      ],
-      "kind": "improve",
-      "userTitle": "Mobile detail modal shared UI standardization & PNG brand icon conver…",
-      "userSummary": "",
-      "userHighlights": [
-        "Synced compact split scroll modal shared UI, cleaned per-tool modal overrides and custom overlays…"
-      ]
-    },
-    {
-      "version": "3.1.323",
-      "date": "2026-12-05",
-      "at": "2026-12-05T15:29:00+07:00",
-      "title": "Allow 6 parallel heavy farm daemons in pc-optimizer",
-      "bullets": [
-        "Replace 20m 1-slot heavy preemption with MAX_CONCURRENT_HEAVY_FARM_JOBS=6 and 60s boot grace while preserving boot stagger and respawn cooldown; synced hot-patch."
-      ],
-      "kind": "improve",
-      "userTitle": "Allow 6 parallel heavy farm daemons in pc-optimizer",
-      "userSummary": "",
-      "userHighlights": [
-        "Replace 20m 1-slot heavy preemption with MAX CONCURRENT HEAVY FARM JOBS=6 and 60s boot grace whil…"
-      ]
-    },
-    {
-      "version": "3.1.322",
-      "date": "2026-12-05",
-      "at": "2026-12-05T15:00:00+07:00",
-      "title": "Protect active wireproxy ports and worker locks in pc-optimizer",
-      "bullets": [
-        "Exempt all pool manifests and active browser proxy ports from ephemeral wireproxy cleanup, add claude-onboard-matrix to sequential heavy queue, and use resolveKnownJobPid fallback."
-      ],
-      "kind": "improve",
-      "userTitle": "Protect active wireproxy ports and worker locks in pc-optimizer",
-      "userSummary": "",
-      "userHighlights": [
-        "Exempt all pool manifests and active browser proxy ports from ephemeral wireproxy cleanup, add cl…"
       ]
     }
   ]

@@ -1,5 +1,37 @@
 # Changelog
 
+## 2026-12-22 - Enable suppressWhenHotPatchCurrent on HubStagedAsarChip
+
+- Version: `3.1.341`
+- Timestamp: 2026-12-22 14:44 (UTC+7)
+- Type: Patch
+- Status: Verified
+
+### Changes
+
+- Suppress redundant Restart pill on Desk Console header when hotPatchVersion already matches stagedVersion.
+
+### Verification
+
+- tsc --noEmit, host/desk-host.test.mjs (79/79), vite build, gate --stage post --intent light
+
+---
+## 2026-12-22 - Add in-place patchRow pre-hydration race test coverage
+
+- Version: `3.1.340`
+- Timestamp: 2026-12-22 14:39 (UTC+7)
+- Type: Patch
+- Status: Verified
+
+### Changes
+
+- Extend p0001-desk-mirror-store.test.ts to assert queued patchRow updates survive IDB hydrate() and sync RAM cache.
+
+### Verification
+
+- pnpm --dir Tool/P0001-Desk-Console run test:mirror
+
+---
 ## 2026-12-21 - Reconcile post-hydrate replay cache via SSOT helper and add mirror race test
 
 - Version: `3.1.339`

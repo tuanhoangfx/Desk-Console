@@ -451,7 +451,8 @@ describe("p0001-desk-mirror-store", () => {
     localStorage.setItem(`${P0001_JOBS_LS_KEY}:has-idb`, "1");
     await rawIdb.p0001JobsIdbStore.writeBulk("default", richJobs);
 
-    // Queue mutations before hydrateP0001JobsMirror finishes
+    // Queue mutations before hydrateP0001JobsMirror finishes (insert, remove, and in-place patchRow)
+    p0001JobsMirrorStore.patchRow("job-10", { status: "running", note: "pre-hydrate-patched-note" });
     p0001JobsMirrorStore.upsertRow(makeJob({ id: "job-live-999", name: "Live Job 999" }));
     p0001JobsMirrorStore.removeRows(["job-2"]);
     expect(p0001JobsMirrorStore.isHydrated()).toBe(false);
@@ -463,8 +464,13 @@ describe("p0001-desk-mirror-store", () => {
     expect(hydrated).toHaveLength(505);
     expect(hydrated[0]?.id).toBe("job-live-999");
     expect(hydrated.some((j) => j.id === "job-2")).toBe(false);
+    // In-place patchRow keeps modified fields at original index position without dropping row
+    const patchedJob10 = hydrated.find((j) => j.id === "job-10");
+    expect(patchedJob10?.status).toBe("running");
+    expect(patchedJob10?.note).toBe("pre-hydrate-patched-note");
+    expect(readCachedP0001Jobs().find((j) => j.id === "job-10")?.note).toBe("pre-hydrate-patched-note");
     // Untouched IDs preserve all 40 un-slimmed activityLog entries from IDB
-    expect(hydrated.find((j) => j.id === "job-10")?.activityLog).toHaveLength(40);
+    expect(hydrated.find((j) => j.id === "job-11")?.activityLog).toHaveLength(40);
     expect(readCachedP0001Jobs()[0]?.id).toBe("job-live-999");
   });
 });
