@@ -255,6 +255,11 @@ export function normalizePcBackupState(rawState = {}, opts = {}) {
     stealthCoreBytes: Number(s.stealthCoreBytes || 0),
     stealthCoreProfileCount: Number(s.stealthCoreProfileCount || 0),
     stealthCoreAt: s.stealthCoreAt || null,
+    stealthColdSlotsCount: Number(s.stealthColdSlotsCount || 0),
+    stealthColdSlotsBytes: Number(s.stealthColdSlotsBytes || 0),
+    stealthColdSlotsGdriveOk: Boolean(s.stealthColdSlotsGdriveOk),
+    stealthColdSlotsLenovoOk: Boolean(s.stealthColdSlotsLenovoOk),
+    stealthColdSlotsAt: s.stealthColdSlotsAt || null,
     pixelTgxAccountCount: Number(
       s.pixelTgxAccountCount ||
         healthDrill?.pixelTgxAccountCount ||

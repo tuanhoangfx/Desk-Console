@@ -337,6 +337,11 @@ export type PcBackupStatusPayload = {
   stealthCoreBytes?: number;
   stealthCoreProfileCount?: number;
   stealthCoreAt?: string | null;
+  stealthColdSlotsCount?: number;
+  stealthColdSlotsBytes?: number;
+  stealthColdSlotsGdriveOk?: boolean;
+  stealthColdSlotsLenovoOk?: boolean;
+  stealthColdSlotsAt?: string | null;
   pixelTgxAccountCount?: number;
   pixelTgxBytes?: number;
   pixelTgxAt?: string | null;
@@ -379,6 +384,10 @@ export type PcBackupStatusPayload = {
     stealthArchiveName?: string | null;
     stealthDrillOk?: boolean;
     stealthDrillEntries?: number;
+    stealthSlotsArchiveName?: string | null;
+    stealthSlotsDrillOk?: boolean;
+    stealthSlotsCount?: number;
+    cloudStealthSlotsPresent?: boolean;
     pixelTgxDrillOk?: boolean;
     pixelTgxDrillEntries?: number;
     pixelTgxAccountCount?: number;

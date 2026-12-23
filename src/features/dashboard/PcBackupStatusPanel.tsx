@@ -163,7 +163,7 @@ export function PcBackupStatusPanel({
               title={`Checked at ${status.healthDrill.checkedAt}${status.healthDrill.cloudMirrorDirs?.length ? ` · Cloud Mirror: ${status.healthDrill.cloudMirrorDirs.join(", ")}` : ""}`}
             >
               {status.healthDrill.drillOk && status.healthDrill.cloudLatestArchivePresent
-                ? `🧪 Restore Drill OK (${status.healthDrill.drillEntries.toLocaleString()} entries · Cloud OK${status.healthDrill.stealthDrillOk ? ` · Stealth Drill OK` : ""}${status.healthDrill.pixelTgxDrillOk ? ` · Pixel 6a TGX OK (${status.healthDrill.pixelTgxAccountCount || status.pixelTgxAccountCount || 8} accs)` : ""})`
+                ? `🧪 Restore Drill OK (${status.healthDrill.drillEntries.toLocaleString()} entries · Cloud OK${status.healthDrill.stealthDrillOk ? ` · Stealth Drill OK` : ""}${status.healthDrill.stealthSlotsDrillOk ? ` · DPAPI Key OK` : ""}${status.healthDrill.pixelTgxDrillOk ? ` · Pixel 6a TGX OK (${status.healthDrill.pixelTgxAccountCount || status.pixelTgxAccountCount || 8} accs)` : ""})`
                 : status.healthDrill.alerts?.[0] || "Restore Drill Warning"}
             </span>
           ) : null}
@@ -354,6 +354,9 @@ export function PcBackupStatusPanel({
                 {status?.stealthCoreProfileCount
                   ? ` · Stealth ${status.stealthCoreProfileCount} profs`
                   : ""}
+                {status?.stealthColdSlotsCount
+                  ? ` · ${status.stealthColdSlotsCount} cold keys`
+                  : ""}
                 {status?.pixelTgxAccountCount
                   ? ` · Pixel 6a TGX ${status.pixelTgxAccountCount} accs`
                   : ""}
@@ -370,6 +373,7 @@ export function PcBackupStatusPanel({
               <div className="truncate font-medium text-[var(--text)]">Google Drive Offsite</div>
               <div className="truncate text-[11px] text-[var(--muted)]">
                 {status?.offsiteGdriveTarget || "gdrive:workstation-pc-backups"}
+                {status?.stealthColdSlotsGdriveOk ? " · Cold Keys synced" : ""}
               </div>
             </div>
           </div>
@@ -389,7 +393,8 @@ export function PcBackupStatusPanel({
             <div className="min-w-0">
               <div className="truncate font-medium text-[var(--text)]">Home Server Mirror</div>
               <div className="truncate text-[11px] text-[var(--muted)]">
-                {status?.offsiteLenovoTarget || "100.88.80.113"} · {status?.dirtyGitCount ?? 0} dirty repos captured
+                {status?.offsiteLenovoTarget || "100.88.80.113"} · {status?.dirtyGitCount ?? 0} dirty repos
+                {status?.stealthColdSlotsLenovoOk ? " · Cold Keys synced" : ""}
               </div>
             </div>
           </div>

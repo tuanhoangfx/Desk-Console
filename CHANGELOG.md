@@ -1,5 +1,37 @@
 # Changelog
 
+## 2026-12-23 - Automate Stealth DPAPI health drill and weekly delta backup
+
+- Version: `3.1.347`
+- Timestamp: 2026-12-23 19:48 (UTC+7)
+- Type: Patch
+- Status: Verified
+
+### Changes
+
+- Automated Stealth DPAPI restore drill in monitor-supabase-backup-health.mjs surfaced on existing PcBackupStatusPanel drill badge, and added weekly change-only Stealth profile offsite delta sync in pc-workstation-backup.mjs.
+
+### Verification
+
+- tsc --noEmit (0 errors); node --test restore-workstation-pc.test.mjs + pc-backup.test.mjs (6/6 pass); monitor-supabase-backup-health --pc-only ok; agent-verify-gate P0001 light
+
+---
+## 2026-12-23 - Display stealthColdSlots telemetry and cross-machine DPAPI restore
+
+- Version: `3.1.346`
+- Timestamp: 2026-12-23 19:28 (UTC+7)
+- Type: Patch
+- Status: Verified
+
+### Changes
+
+- Surfaced stealthColdSlotsCount and Drive/Lenovo Cold Keys sync badges in PcBackupStatusPanel, and added wrappedMasterKeyB64 DPAPI rehydration in restore-workstation-pc.mjs with unit tests.
+
+### Verification
+
+- tsc --noEmit (0 errors); node --test pc-backup.test.mjs + restore-workstation-pc.test.mjs (5/5 pass); agent-verify-gate P0001 light (yes)
+
+---
 ## 2026-12-22 - Serve disk SWR cache before loading inspector module
 
 - Version: `3.1.345`

@@ -118,6 +118,22 @@ test("readPcBackupStatus merges disk state, archives, log tail and Dev-PC-Data-B
     assert.equal(status.healthDrill?.drillEntries, 7663);
     assert.equal(status.healthDrill?.cloudLatestArchivePresent, true);
     assert.equal(status.systemImage?.state, "awaiting-disk");
+
+    const coldNorm = normalizePcBackupState({
+      status: "ok",
+      ok: true,
+      lastSuccessAt: new Date().toISOString(),
+      offsiteGdriveOk: true,
+      offsiteLenovoOk: true,
+      stealthColdSlotsCount: 1370,
+      stealthColdSlotsBytes: 1234567,
+      stealthColdSlotsGdriveOk: true,
+      stealthColdSlotsLenovoOk: true,
+      stealthColdSlotsAt: "2026-12-23T10:30:00.000Z",
+    });
+    assert.equal(coldNorm.stealthColdSlotsCount, 1370);
+    assert.equal(coldNorm.stealthColdSlotsGdriveOk, true);
+    assert.equal(coldNorm.stealthColdSlotsLenovoOk, true);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
