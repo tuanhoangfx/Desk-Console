@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-12-28 - Suppress Exe binaryVersionLag header pill on HubStagedAsarChip
+
+- Version: `3.1.348`
+- Timestamp: 2026-12-28 16:30 (UTC+7)
+- Type: Patch
+- Status: Verified
+
+### Changes
+
+- Enable suppressBinaryVersionLag on TabHeaderActions HubStagedAsarChip so hot-patched runs stay pill-free while Notify retains binary lag info.
+
+### Verification
+
+- typecheck + desk-host.test.mjs (81/81)
+
+---
 ## 2026-12-23 - Automate Stealth DPAPI health drill and weekly delta backup
 
 - Version: `3.1.347`

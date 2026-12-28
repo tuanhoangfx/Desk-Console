@@ -138,3 +138,36 @@ test("readPcBackupStatus merges disk state, archives, log tail and Dev-PC-Data-B
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("inspectEnvFileIntegrity & stageWorkspaceEnvFilesGuarded block NUL-corrupted .env.shared while copying valid env files", async () => {
+  const { inspectEnvFileIntegrity, stageWorkspaceEnvFilesGuarded } = await import(
+    "../../../Tool/scripts/pc-workstation-backup.mjs"
+  );
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "pc-env-guard-"));
+  const destDir = path.join(tmpRoot, "staged-env");
+  try {
+    const corruptShared = path.join(tmpRoot, ".env.shared");
+    fs.writeFileSync(corruptShared, Buffer.alloc(20750, 0));
+    const toolDir = path.join(tmpRoot, "Tool", "P0010-IDE-Console");
+    fs.mkdirSync(toolDir, { recursive: true });
+    const validLocal = path.join(toolDir, ".env.local");
+    fs.writeFileSync(validLocal, "VITE_HUB_SUPABASE_URL=https://hub-api.infi28.com\n", "utf8");
+
+    const badCheck = inspectEnvFileIntegrity(corruptShared);
+    assert.equal(badCheck.ok, false);
+    assert.equal(badCheck.reason, "nul_corrupted");
+    assert.equal(badCheck.nulBytes, 20750);
+
+    const okCheck = inspectEnvFileIntegrity(validLocal);
+    assert.equal(okCheck.ok, true);
+    assert.equal(okCheck.keyCount, 1);
+
+    const staged = stageWorkspaceEnvFilesGuarded({ devRoot: tmpRoot, envDest: destDir });
+    assert.equal(staged.skippedCorrupt.length, 1);
+    assert.equal(staged.copied.length, 1);
+    assert.equal(fs.existsSync(path.join(destDir, "root", ".env.shared")), false);
+    assert.equal(fs.existsSync(path.join(destDir, "Tool__P0010-IDE-Console", ".env.local")), true);
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});

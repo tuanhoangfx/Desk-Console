@@ -74,6 +74,7 @@ export function TabHeaderActions() {
         productName="Desk Console"
         busyUnitLabel="active job(s)"
         suppressWhenHotPatchCurrent
+        suppressBinaryVersionLag
         onStatusChange={setStagedAsar}
       />
       <HubHeaderOpsPanels notify={notify} log={{ variant: "tab" }} trailing={<DeskSettings />} />
