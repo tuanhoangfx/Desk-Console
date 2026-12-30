@@ -3305,3 +3305,57 @@ test("POST /api/tasks/DevWorkspaceBackup/run returns refreshed backup state tele
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("sweepAntigravityStaleTranscripts prunes aged (>=10m) 0-step zombie conversation DB while preserving active/non-empty chats", async () => {
+  const { DatabaseSync } = await import("node:sqlite");
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "desk-zombie-zero-step-"));
+  const agyRoot = path.join(tmpDir, ".gemini", "antigravity");
+  const zombieId = "704dca67-74a9-4bea-993e-d27cde0d3a1d";
+  const hasStepId = "11111111-2222-3333-4444-555555555555";
+  const freshId = "22222222-3333-4444-5555-666666666666";
+  const realNowMs = Date.now();
+  const futureSweepNowMs = realNowMs + 15 * 60_000;
+  const createdOldDate = new Date(realNowMs);
+  const freshFutureDate = new Date(realNowMs + 12 * 60_000);
+
+  const writeConvDb = (id, stepCount, mtimeDate) => {
+    const dbPath = path.join(agyRoot, "conversations", `${id}.db`);
+    const db = new DatabaseSync(dbPath);
+    db.exec("CREATE TABLE steps (idx INTEGER);");
+    for (let i = 0; i < stepCount; i += 1) {
+      db.prepare("INSERT INTO steps (idx) VALUES (?)").run(i);
+    }
+    db.close();
+    fs.utimesSync(dbPath, mtimeDate, mtimeDate);
+  };
+
+  try {
+    fs.mkdirSync(path.join(agyRoot, "conversations"), { recursive: true });
+    fs.mkdirSync(path.join(agyRoot, "brain", zombieId, "scratch"), { recursive: true });
+    fs.utimesSync(path.join(agyRoot, "brain", zombieId), createdOldDate, createdOldDate);
+    writeConvDb(zombieId, 0, createdOldDate);
+
+    fs.mkdirSync(path.join(agyRoot, "brain", hasStepId), { recursive: true });
+    fs.utimesSync(path.join(agyRoot, "brain", hasStepId), createdOldDate, createdOldDate);
+    writeConvDb(hasStepId, 1, createdOldDate);
+
+    fs.mkdirSync(path.join(agyRoot, "brain", freshId), { recursive: true });
+    fs.utimesSync(path.join(agyRoot, "brain", freshId), freshFutureDate, freshFutureDate);
+    writeConvDb(freshId, 0, freshFutureDate);
+
+    const res = sweepAntigravityStaleTranscripts({
+      agyRoot,
+      nowMs: futureSweepNowMs,
+      skipGlobalCaches: true,
+      isRootLsRunning: () => false,
+    });
+
+    assert.equal(res.ok, true);
+    assert.equal(fs.existsSync(path.join(agyRoot, "brain", zombieId)), false);
+    assert.equal(fs.existsSync(path.join(agyRoot, "conversations", `${zombieId}.db`)), false);
+    assert.equal(fs.existsSync(path.join(agyRoot, "conversations", `${hasStepId}.db`)), true);
+    assert.equal(fs.existsSync(path.join(agyRoot, "conversations", `${freshId}.db`)), true);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

@@ -1,5 +1,53 @@
 # Changelog
 
+## 2026-12-30 - Patch bump for completed agent task
+
+- Version: `3.1.351`
+- Timestamp: 2026-12-30 03:59 (UTC+7)
+- Type: Patch
+- Status: Draft
+
+### Changes
+
+- Automatic patch bump after completed P0001 task.
+
+### Verification
+
+- pending
+
+---
+## 2026-12-30 - Patch bump for completed agent task
+
+- Version: `3.1.350`
+- Timestamp: 2026-12-30 03:58 (UTC+7)
+- Type: Patch
+- Status: Draft
+
+### Changes
+
+- Automatic patch bump after completed P0001 task.
+
+### Verification
+
+- pending
+
+---
+## 2026-12-30 - Prune aged 0-step Antigravity zombie conversation DBs in pc-optimizer
+
+- Version: `3.1.349`
+- Timestamp: 2026-12-30 03:57 (UTC+7)
+- Type: Patch
+- Status: Verified
+
+### Changes
+
+- Added 0-step empty zombie conversation detection (>=10m idle) to sweepAntigravityStaleTranscripts and added desk-host unit test coverage.
+
+### Verification
+
+- node --check pc-optimizer.mjs, desk-host.test.mjs, antigravity-theme-mod.test.mjs
+
+---
 ## 2026-12-28 - Suppress Exe binaryVersionLag header pill on HubStagedAsarChip
 
 - Version: `3.1.348`

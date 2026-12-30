@@ -3378,8 +3378,48 @@ export function sweepAntigravityStaleTranscripts(options = {}) {
   const scratchBinaryMaxAgeMs = Number(options.scratchBinaryMaxAgeMs) || 24 * 3600_000;
   const scratchIsolatedProfileMaxAgeMs = Number(options.scratchIsolatedProfileMaxAgeMs) || 2 * 3600_000;
   const scratchBinaryMinBytes = Number(options.scratchBinaryMinBytes) || 25 * 1024 * 1024;
+  const zombieEmptyMaxAgeMs = Number(options.zombieEmptyMaxAgeMs) || 10 * 60_000;
   const SCRATCH_STALE_DIR_RE = /^(?:sxs-.*-smoke|ag-isolated-.*|iso_\d+_[0-9a-z_]+|itunes_extract)$/i;
   const SCRATCH_STALE_BIN_RE = /\.(?:exe|msi|tipa|ipa|apk|xz|tar\.gz|tgz|zip|7z|rar|iso|dmg)$/i;
+
+  const isZeroStepConversationDb = (convDbPath) => {
+    if (!fs.existsSync(convDbPath)) return false;
+    let db = null;
+    try {
+      db = openLocalSqlite(convDbPath, { readOnly: true });
+      const row = db.prepare("SELECT count(*) AS cnt FROM steps").get();
+      return Number(row?.cnt ?? -1) === 0;
+    } catch {
+      return false;
+    } finally {
+      try {
+        db?.close();
+      } catch {
+        /* ignore */
+      }
+    }
+  };
+
+  const isZombieEmptyBrainDir = (brainConvDir) => {
+    try {
+      const stack = [brainConvDir];
+      while (stack.length > 0) {
+        const dir = stack.pop();
+        for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+          const p = path.join(dir, ent.name);
+          if (ent.isDirectory()) {
+            if (ent.name === ".system_generated") continue;
+            stack.push(p);
+          } else {
+            return false;
+          }
+        }
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  };
   const agyRoots = resolveAntigravityRoots(options);
   const now = Number(options.nowMs) || Date.now();
   let removedSessions = 0;
@@ -3569,8 +3609,14 @@ export function sweepAntigravityStaleTranscripts(options = {}) {
             (meta?.isSubagent || (!meta && !tMtime)) &&
             now - Math.max(meta?.modMs || 0, tMtime || 0, st.mtimeMs || 0, st.birthtimeMs || 0) > subagentMaxAgeMs;
           const isStaleSession = now - effectiveLastActiveMs > effectiveIdleMaxAgeMs;
+          const isZombieZeroStep =
+            !meta &&
+            !tMtime &&
+            now - Math.max(st.mtimeMs || 0, st.birthtimeMs || 0) >= zombieEmptyMaxAgeMs &&
+            isZombieEmptyBrainDir(full) &&
+            isZeroStepConversationDb(cDbPath);
 
-          if (!isOpenInIde && (isStaleSubagent || isStaleSession)) {
+          if (!isOpenInIde && (isStaleSubagent || isStaleSession || isZombieZeroStep)) {
             const dirBytes = measurePathBytes(full);
             if (forceRemoveDir(full, brainDir)) {
               removedSessions += 1;

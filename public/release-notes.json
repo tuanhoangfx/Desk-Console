@@ -1,6 +1,126 @@
 {
-  "generatedAt": "2026-12-22T10:16:41.896Z",
+  "generatedAt": "2026-12-29T20:59:13.904Z",
   "entries": [
+    {
+      "version": "3.1.351",
+      "date": "2026-12-30",
+      "at": "2026-12-30T03:59:00+07:00",
+      "title": "Patch bump for completed agent task",
+      "bullets": [
+        "Automatic patch bump after completed P0001 task."
+      ],
+      "kind": "improve",
+      "userTitle": "Patch bump for completed agent task",
+      "userSummary": "",
+      "userHighlights": [
+        "Automatic patch bump after completed P0001 task."
+      ]
+    },
+    {
+      "version": "3.1.349",
+      "date": "2026-12-30",
+      "at": "2026-12-30T03:57:00+07:00",
+      "title": "Prune aged 0-step Antigravity zombie conversation DBs in pc-optimizer",
+      "bullets": [
+        "Added 0-step empty zombie conversation detection (>=10m idle) to sweepAntigravityStaleTranscripts and added desk-host unit test coverage."
+      ],
+      "kind": "improve",
+      "userTitle": "Prune aged 0-step Antigravity zombie conversation DBs in pc-optimizer",
+      "userSummary": "",
+      "userHighlights": [
+        "Added 0-step empty zombie conversation detection to sweep Antigravity Stale Transcripts and added…"
+      ]
+    },
+    {
+      "version": "3.1.348",
+      "date": "2026-12-28",
+      "at": "2026-12-28T16:30:00+07:00",
+      "title": "Suppress Exe binaryVersionLag header pill on HubStagedAsarChip",
+      "bullets": [
+        "Enable suppressBinaryVersionLag on TabHeaderActions HubStagedAsarChip so hot-patched runs stay pill-free while Notify retains binary lag info."
+      ],
+      "kind": "improve",
+      "userTitle": "Suppress Exe binary Version Lag header pill on Hub Staged Asar Chip",
+      "userSummary": "",
+      "userHighlights": [
+        "Enable suppress Binary Version Lag on Tab Header Actions Hub Staged Asar Chip so hot-patched runs…"
+      ]
+    },
+    {
+      "version": "3.1.347",
+      "date": "2026-12-23",
+      "at": "2026-12-23T19:48:00+07:00",
+      "title": "Automate Stealth DPAPI health drill and weekly delta backup",
+      "bullets": [
+        "Automated Stealth DPAPI restore drill in monitor-supabase-backup-health.mjs surfaced on existing PcBackupStatusPanel drill badge, and added weekly change-only Stealth profile offsite delta sync in pc-workstation-backup.mjs."
+      ],
+      "kind": "improve",
+      "userTitle": "Automate Stealth DPAPI health drill and weekly delta backup",
+      "userSummary": "",
+      "userHighlights": [
+        "Automated Stealth DPAPI restore drill in surfaced on existing Pc Backup Status Panel drill badge,…"
+      ]
+    },
+    {
+      "version": "3.1.346",
+      "date": "2026-12-23",
+      "at": "2026-12-23T19:28:00+07:00",
+      "title": "Display stealthColdSlots telemetry and cross-machine DPAPI restore",
+      "bullets": [
+        "Surfaced stealthColdSlotsCount and Drive/Lenovo Cold Keys sync badges in PcBackupStatusPanel, and added wrappedMasterKeyB64 DPAPI rehydration in restore-workstation-pc.mjs with unit tests."
+      ],
+      "kind": "improve",
+      "userTitle": "Display stealth Cold Slots telemetry and cross-machine DPAPI restore",
+      "userSummary": "",
+      "userHighlights": [
+        "Surfaced stealth Cold Slots Count and Drive Lenovo Cold Keys sync badges in Pc Backup Status Pane…"
+      ]
+    },
+    {
+      "version": "3.1.345",
+      "date": "2026-12-22",
+      "at": "2026-12-22T19:20:00+07:00",
+      "title": "Serve disk SWR cache before loading inspector module",
+      "bullets": [
+        "Moved loadAppsSnapshotFromDiskOnce() ahead of loadInspectorModule() in getManagedAppsSnapshot, cutting fresh-process cold latency from 2844ms to 32ms (RAM warm 2ms)."
+      ],
+      "kind": "improve",
+      "userTitle": "Serve disk SWR cache before loading inspector module",
+      "userSummary": "",
+      "userHighlights": [
+        "Moved load Apps Snapshot From Disk Once ahead of load Inspector Module in get Managed Apps Snapsh…"
+      ]
+    },
+    {
+      "version": "3.1.344",
+      "date": "2026-12-22",
+      "at": "2026-12-22T19:18:00+07:00",
+      "title": "Add SWR disk cache to GET /api/apps/versions",
+      "bullets": [
+        "Persisted apps-versions-cache.json under dataRoot() and returned stale snapshot immediately while refreshing in background via singleflight, cutting repeat and post-restart latency under 1s."
+      ],
+      "kind": "improve",
+      "userTitle": "Add SWR disk cache to GET api apps versions",
+      "userSummary": "",
+      "userHighlights": [
+        "Persisted apps-versions-cache.json under data Root and returned stale snapshot immediately while…"
+      ]
+    },
+    {
+      "version": "3.1.343",
+      "date": "2026-12-22",
+      "at": "2026-12-22T18:54:00+07:00",
+      "title": "Switch 9Router probe to infi28.com with Promise.any and 30s TTL cache",
+      "bullets": [
+        "Replaced legacy 9router.infi.io.vn (HTTP 530) with canonical 9router.infi28.com (HTTP 200), probed :20128 and infi28.com in parallel via Promise.any, and added 30s TTL cache for nineRouterProbe and codexSxsInfo."
+      ],
+      "kind": "improve",
+      "userTitle": "Switch 9 Router probe to infi28.com with Promise.any and 30s TTL cache",
+      "userSummary": "",
+      "userHighlights": [
+        "Replaced legacy 9router.infi.io.vn with canonical 9router.infi28.com , probed :20128 and infi28.c…"
+      ]
+    },
     {
       "version": "3.1.342",
       "date": "2026-12-22",
@@ -59,126 +179,6 @@
       "userSummary": "",
       "userHighlights": [
         "Use @tool-workspace hub-sync-core reconcile Hydrated Mirror Rows across P0001 Jobs Drives Runners…"
-      ]
-    },
-    {
-      "version": "3.1.338",
-      "date": "2026-12-21",
-      "at": "2026-12-21T17:30:00+07:00",
-      "title": "Use hasColdStore auto hint in P0001 mirror store",
-      "bullets": [
-        "Switch P0001 Jobs/Drives/Runners stores to built-in createDirectoryMirrorStore hasColdStore: 'auto'."
-      ],
-      "kind": "improve",
-      "userTitle": "Use has Cold Store auto hint in P0001 mirror store",
-      "userSummary": "",
-      "userHighlights": [
-        "Switch P0001 Jobs Drives Runners stores to built-in create Directory Mirror Store has Cold Store:…"
-      ]
-    },
-    {
-      "version": "3.1.337",
-      "date": "2026-12-21",
-      "at": "2026-12-21T17:15:00+07:00",
-      "title": "Use createIdbHintTracker SSOT helper in P0001 mirror store",
-      "bullets": [
-        "Replace inline IDB hint helpers with @tool-workspace/hub-sync-core createIdbHintTracker."
-      ],
-      "kind": "improve",
-      "userTitle": "Use create Idb Hint Tracker shared UI helper in P0001 mirror store",
-      "userSummary": "",
-      "userHighlights": [
-        "Replace inline IDB hint helpers with @tool-workspace hub-sync-core create Idb Hint Tracker."
-      ]
-    },
-    {
-      "version": "3.1.336",
-      "date": "2026-12-21",
-      "at": "2026-12-21T17:04:00+07:00",
-      "title": "Standardize P0001 IDB mirror stores with pre-hydration guard",
-      "bullets": [
-        "Enable localStorageMaxRows=500, deferMutationsUntilHydrated, hasColdStore IDB hints, hydrate(), and markHydrated() on P0001 Jobs/Drives/Runners stores."
-      ],
-      "kind": "improve",
-      "userTitle": "Standardize P0001 IDB mirror stores with pre-hydration guard",
-      "userSummary": "",
-      "userHighlights": [
-        "Enable local Storage Max Rows=500, defer Mutations Until Hydrated, has Cold Store IDB hints, hydr…"
-      ]
-    },
-    {
-      "version": "3.1.335",
-      "date": "2026-12-20",
-      "at": "2026-12-20T18:34:00+07:00",
-      "title": "Align syncIdeConsoleAccountCredits encrypted quota round-trip test with legacy stub guard",
-      "bullets": [
-        "Verify both legacy 500/50000 stub rejection (ignoredLegacyStub=true) and google_one_ai encrypted acc-enc.json round-trip in host/desk-host.test.mjs so full P0001 host test suite passes 79/79."
-      ],
-      "kind": "improve",
-      "userTitle": "Align sync Ide Console Account Credits encrypted quota round-trip tes…",
-      "userSummary": "",
-      "userHighlights": [
-        "Verify both legacy 500 50000 stub rejection and google one ai encrypted acc-enc.json round-trip i…"
-      ]
-    },
-    {
-      "version": "3.1.334",
-      "date": "2026-12-20",
-      "at": "2026-12-20T17:12:00+07:00",
-      "title": "Eliminate 60-process schtasks fallback storm and normalize benign Task Scheduler codes",
-      "bullets": [
-        "Replace 60-process concurrent schtasks fallback in host/windows.mjs with a single verbose /FO LIST /V query, raise COM batch timeout to 7.5s, and normalize benign IgnoreNew (0x800710e0), not-yet-run (267011), and terminate (1073807364) codes."
-      ],
-      "kind": "improve",
-      "userTitle": "Eliminate 60-process schtasks fallback storm and normalize benign Tas…",
-      "userSummary": "",
-      "userHighlights": [
-        "Replace 60-process concurrent schtasks fallback in with a single verbose FO LIST V query, raise C…"
-      ]
-    },
-    {
-      "version": "3.1.333",
-      "date": "2026-12-15",
-      "at": "2026-12-15T23:46:00+07:00",
-      "title": "Use toolRequire in P0001 vite.config.ts and sync live hot-reload clock",
-      "bullets": [
-        "Replace bare require with toolRequire in P0001 vite.config.ts so ESM Vite builds cleanly under desktop:hot-patch, and sync desktop-host-kit + console-version-meta live version clock."
-      ],
-      "kind": "improve",
-      "userTitle": "Use tool Require in P0001 and sync live hot-reload clock",
-      "userSummary": "",
-      "userHighlights": [
-        "Replace bare require with tool Require in P0001 so ESM Vite builds cleanly under desktop:hot-patc…"
-      ]
-    },
-    {
-      "version": "3.1.332",
-      "date": "2026-12-15",
-      "at": "2026-12-15T11:56:00+07:00",
-      "title": "Exempt active stealth-ephemeral-host from 3m untracked headless reaper",
-      "bullets": [
-        "Added isActiveStealthEphemeralHostProcess in host/pc-optimizer.mjs so active stealth-ephemeral-host Chrome instances with live daemon PID and valid lease are not killed as 3m untracked headless orphans."
-      ],
-      "kind": "improve",
-      "userTitle": "Exempt active stealth-ephemeral-host from 3m untracked headless reaper",
-      "userSummary": "",
-      "userHighlights": [
-        "Added is Active Stealth Ephemeral Host Process in so active stealth-ephemeral-host Chrome instanc…"
-      ]
-    },
-    {
-      "version": "3.1.331",
-      "date": "2026-12-15",
-      "at": "2026-12-15T01:18:00+07:00",
-      "title": "Hot-reload farm-supervisor.cjs on mtime change in P0001 host",
-      "bullets": [
-        "Prevent P0001 (:6010) pc-optimizer.mjs from overwriting farm-supervisor.json with stale in-memory DEFAULT_FARM_JOBS after updates."
-      ],
-      "kind": "improve",
-      "userTitle": "Hot-reload on mtime change in P0001 host",
-      "userSummary": "",
-      "userHighlights": [
-        "Prevent P0001 from overwriting farm-supervisor.json with stale in-memory DEFAULT FARM JOBS after…"
       ]
     }
   ]
