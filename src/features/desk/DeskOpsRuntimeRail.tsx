@@ -78,7 +78,7 @@ function DeskConsoleCrtLine({ line }: { line: string }) {
 function DeskOpsConsolePanel({
   kind,
   targetId,
-  targetLabel,
+  targetLabel: _targetLabel,
   tabActive,
 }: {
   kind: OpsKind;

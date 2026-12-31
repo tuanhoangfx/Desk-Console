@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { HubAdmNoteLogRails, HubDirectoryReadonlyCopyText, searchTextIncludes, useHubAppLog } from "@tool-workspace/hub-ui";
+import { HubAdmNoteLogRails, searchTextIncludes, useHubAppLog } from "@tool-workspace/hub-ui";
 import { DESK_DETAIL_LOG_SECTION } from "./desk-detail-modal-shell";
 import { readDeskOpsLogs } from "./desk-ops-session-log";
 

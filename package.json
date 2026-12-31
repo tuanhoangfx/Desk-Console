@@ -1,6 +1,6 @@
 {
   "name": "desk-console",
-  "version": "3.1.351",
+  "version": "3.1.372",
   "private": true,
   "description": "Standalone desktop host for clips, runners, and Dev-* tasks.",
   "author": "Desk Console",
@@ -30,6 +30,7 @@
     "test": "node --test host/desk-host.test.mjs",
     "test:mirror": "node ../P0020-Data-Box/node_modules/vitest/vitest.mjs run --config vite.config.ts src/lib/p0001-desk-mirror-store.test.ts",
     "lint": "node ../scripts/run-script-chain.cjs -- node ../scripts/hub-vite-alias-check.mjs --code P0001",
+    "lint:src": "node ../P0020-Data-Box/node_modules/eslint/bin/eslint.js src",
     "deadcode": "node ../P0020-Data-Box/node_modules/knip/bin/knip.js --no-config-hints",
     "sync:hub-ui": "node scripts/sync-vendor-hub-ui.mjs"
   },

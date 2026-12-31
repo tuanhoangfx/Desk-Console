@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createMemoryIndexedDb, flushAsyncIdb, MemoryStorage } from "@tool-workspace/hub-sync-core/testing";
 import type { RunnerRow } from "./api";
 import type { DriveAccount, SyncJob } from "./sync-api";
 import {
@@ -18,152 +19,11 @@ import {
   p0001RunnersMirrorStore,
   readCachedP0001Drives,
   readCachedP0001Jobs,
-  readCachedP0001Runners,
   readP0001ScopeWatermark,
   reconcileP0001DrivesDelta,
   reconcileP0001JobsDelta,
   reconcileP0001RunnersDelta,
 } from "./p0001-desk-mirror-store";
-
-class MemoryStorage implements Storage {
-  private map = new Map<string, string>();
-  get length(): number {
-    return this.map.size;
-  }
-  clear(): void {
-    this.map.clear();
-  }
-  getItem(key: string): string | null {
-    return this.map.has(key) ? (this.map.get(key) ?? null) : null;
-  }
-  key(index: number): string | null {
-    return [...this.map.keys()][index] ?? null;
-  }
-  removeItem(key: string): void {
-    this.map.delete(key);
-  }
-  setItem(key: string, value: string): void {
-    this.map.set(key, String(value));
-  }
-}
-
-function createMemoryIndexedDb(): IDBFactory {
-  const databases = new Map<
-    string,
-    { version: number; stores: Map<string, Map<string, Record<string, unknown>>> }
-  >();
-
-  return {
-    open(name: string, version = 1) {
-      const req: Record<string, unknown> = {
-        result: null,
-        error: null,
-        onupgradeneeded: null,
-        onsuccess: null,
-        onerror: null,
-      };
-
-      queueMicrotask(() => {
-        let entry = databases.get(name);
-        const needsUpgrade = !entry || version > entry.version;
-        if (!entry) {
-          entry = { version, stores: new Map() };
-          databases.set(name, entry);
-        } else if (needsUpgrade) {
-          entry.version = version;
-        }
-        const dbEntry = entry;
-
-        const db = {
-          objectStoreNames: {
-            contains: (storeName: string) => dbEntry.stores.has(storeName),
-          },
-          createObjectStore(storeName: string) {
-            const rows = new Map<string, Record<string, unknown>>();
-            dbEntry.stores.set(storeName, rows);
-            return {
-              createIndex: () => ({}),
-            };
-          },
-          transaction(storeName: string) {
-            const storeMap = dbEntry.stores.get(storeName) ?? new Map();
-            const tx: Record<string, unknown> = {
-              oncomplete: null,
-              onerror: null,
-              objectStore() {
-                return {
-                  put(val: Record<string, unknown>) {
-                    storeMap.set(String(val.id), structuredClone(val));
-                  },
-                  index(indexField: string) {
-                    return {
-                      openCursor(matchValue: string) {
-                        const cursorReq: Record<string, unknown> = {
-                          result: null,
-                          onsuccess: null,
-                          onerror: null,
-                        };
-                        const entries = [...storeMap.entries()].filter(
-                          ([, v]) => v[indexField] === matchValue,
-                        );
-                        let idx = 0;
-                        const step = () => {
-                          queueMicrotask(() => {
-                            if (idx < entries.length) {
-                              const [id, value] = entries[idx++]!;
-                              cursorReq.result = {
-                                value: structuredClone(value),
-                                delete() {
-                                  storeMap.delete(id);
-                                },
-                                continue() {
-                                  step();
-                                },
-                              };
-                            } else {
-                              cursorReq.result = null;
-                            }
-                            if (typeof cursorReq.onsuccess === "function") {
-                              (cursorReq.onsuccess as () => void)();
-                            }
-                            if (cursorReq.result === null && typeof tx.oncomplete === "function") {
-                              queueMicrotask(() => (tx.oncomplete as () => void)());
-                            }
-                          });
-                        };
-                        step();
-                        return cursorReq;
-                      },
-                    };
-                  },
-                };
-              },
-            };
-            return tx;
-          },
-          close() {},
-        };
-
-        req.result = db;
-        if (needsUpgrade && typeof req.onupgradeneeded === "function") {
-          (req.onupgradeneeded as () => void)();
-        }
-        if (typeof req.onsuccess === "function") {
-          (req.onsuccess as () => void)();
-        }
-      });
-
-      return req as unknown as IDBOpenDBRequest;
-    },
-  } as unknown as IDBFactory;
-}
-
-async function flushAsyncIdb(): Promise<void> {
-  for (let i = 0; i < 12; i += 1) {
-    // eslint-disable-next-line no-await-in-loop
-    await new Promise((r) => setTimeout(r, 0));
-  }
-}
 
 function makeJob(overrides: Partial<SyncJob> = {}): SyncJob {
   return {

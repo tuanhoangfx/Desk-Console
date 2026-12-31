@@ -239,6 +239,13 @@ export function JobDetailModal({ job, onClose, onSaved }: Props) {
                         icon={<span className="inline-flex text-[13px] leading-none" aria-hidden>🔑</span>}
                         label={`Sign in ${jobDriveAccount?.code || jobRemoteName}`}
                         title={`Re-authenticate ${jobDriveAccount?.code || jobRemoteName} with Google Drive`}
+                        hint={{
+                          title: "Re-authenticate Drive",
+                          titleGlyph: { emoji: "🔑" },
+                          description: `Re-authenticate ${jobDriveAccount?.code || jobRemoteName} with Google Drive OAuth.`,
+                          optionsLabel: "Job",
+                          lines: [{ label: "Remote", detail: jobDriveAccount?.code || jobRemoteName }],
+                        }}
                         tone="indigo"
                         onClick={() => setReauthOpen(true)}
                       />
@@ -282,6 +289,13 @@ export function JobDetailModal({ job, onClose, onSaved }: Props) {
                                   icon={<span className="inline-flex text-[13px] leading-none" aria-hidden>✅</span>}
                                   label="Keep Local"
                                   title="Keep current local target file and delete the conflict copy"
+                                  hint={{
+                                    title: "Keep Local",
+                                    titleGlyph: { emoji: "✅" },
+                                    description: "Keep the current local target file and remove the conflict copy.",
+                                    optionsLabel: "Target",
+                                    lines: [{ label: "File", detail: c.originalRelPath }],
+                                  }}
                                   tone="emerald"
                                   variant="ghost"
                                   disabled={isBusy}
@@ -291,6 +305,13 @@ export function JobDetailModal({ job, onClose, onSaved }: Props) {
                                   icon={<span className="inline-flex text-[13px] leading-none" aria-hidden>✅</span>}
                                   label="Keep Drive Copy"
                                   title="Overwrite target file with the conflict copy"
+                                  hint={{
+                                    title: "Keep Drive Copy",
+                                    titleGlyph: { emoji: "✅" },
+                                    description: "Overwrite the local target file with the Drive conflict copy.",
+                                    optionsLabel: "Conflict",
+                                    lines: [{ label: "Copy", detail: c.conflictRelPath }],
+                                  }}
                                   tone="sky"
                                   variant="ghost"
                                   disabled={isBusy}

@@ -81,7 +81,6 @@ const LEGACY_COLUMNS_KEY = "p0001_desk_directory_columns";
 const LEGACY_PRESETS_KEY = "p0001_desk_directory_column_presets";
 const CLIPS_FORMAT_COL_MIGRATION_KEY = "p0001_clips_columns_format_v1";
 const CRON_SCHEDULE_COL_MIGRATION_KEY = "p0001_cron_columns_schedule_v1";
-const APPS_SIZE_COL_MIGRATION_KEY = "p0001_apps_columns_size_v1";
 const APPS_SPLIT_COLS_MIGRATION_KEY = "p0001_apps_columns_split_v2";
 const DESK_CREATED_LOG_COL_MIGRATION_KEY = "p0001_desk_columns_created_log_v1";
 

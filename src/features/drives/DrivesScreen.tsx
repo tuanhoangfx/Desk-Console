@@ -267,7 +267,6 @@ export function DrivesScreen() {
   async function runBulkDriveNetwork(patch: { proxyUrl?: string; bwlimit?: string }) {
     if (!selectedAccounts.length) return;
     for (const acc of selectedAccounts) {
-      // eslint-disable-next-line no-await-in-loop
       await updateDriveAccountNetwork(acc.name, patch);
     }
     await reload();

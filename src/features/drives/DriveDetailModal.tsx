@@ -630,6 +630,13 @@ export function DriveDetailModal({
                                   icon={<Plus size={14} aria-hidden />}
                                   label="New Job"
                                   title={`Create a new sync job using ${account.code || account.name}`}
+                                  hint={{
+                                    title: "New Job",
+                                    titleGlyph: { icon: Plus, toneClass: "text-emerald-300" },
+                                    description: `Create a new sync job bound to ${account.code || account.name}.`,
+                                    optionsLabel: "Drive",
+                                    lines: [{ label: "Account", detail: account.code || account.name }],
+                                  }}
                                   tone="emerald"
                                   onClick={onCreateJob}
                                 />

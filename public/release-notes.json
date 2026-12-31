@@ -1,10 +1,85 @@
 {
-  "generatedAt": "2026-12-29T20:59:13.904Z",
+  "generatedAt": "2026-12-31T07:45:31.605Z",
   "entries": [
     {
-      "version": "3.1.351",
-      "date": "2026-12-30",
-      "at": "2026-12-30T03:59:00+07:00",
+      "version": "3.1.371",
+      "date": "2026-12-31",
+      "at": "2026-12-31T14:45:00+07:00",
+      "title": "Fix IDB mock in mirror store test",
+      "bullets": [
+        "Add mode, delete, index.getAllKeys, and scheduleComplete in p0001-desk-mirror-store.test.ts"
+      ],
+      "kind": "fix",
+      "userTitle": "Fix IDB mock in mirror store test",
+      "userSummary": "",
+      "userHighlights": [
+        "Add mode, delete, index.get All Keys, and schedule Complete in"
+      ]
+    },
+    {
+      "version": "3.1.370",
+      "date": "2026-12-31",
+      "at": "2026-12-31T14:39:00+07:00",
+      "title": "Patch bump for completed agent task",
+      "bullets": [
+        "Automatic patch bump after completed P0001 task."
+      ],
+      "kind": "improve",
+      "userTitle": "Patch bump for completed agent task",
+      "userSummary": "",
+      "userHighlights": [
+        "Automatic patch bump after completed P0001 task."
+      ]
+    },
+    {
+      "version": "3.1.368",
+      "date": "2026-12-31",
+      "at": "2026-12-31T14:32:00+07:00",
+      "title": "Clean ESLint warnings and verify bulk popover smokes",
+      "bullets": [
+        "Clean 16 ESLint hygiene warnings across 9 P0001 files and extend smoke-runners-tasks + bulk-action popover smoke with fresh Hub JWT auth."
+      ],
+      "kind": "improve",
+      "userTitle": "Clean ESLint warnings and verify bulk popover smokes",
+      "userSummary": "",
+      "userHighlights": [
+        "Clean 16 ESLint hygiene warnings across 9 P0001 files and extend smoke-runners-tasks + bulk-actio…"
+      ]
+    },
+    {
+      "version": "3.1.367",
+      "date": "2026-12-31",
+      "at": "2026-12-31T13:55:00+07:00",
+      "title": "Patch bump for completed agent task",
+      "bullets": [
+        "Automatic patch bump after completed P0001 task."
+      ],
+      "kind": "improve",
+      "userTitle": "Patch bump for completed agent task",
+      "userSummary": "",
+      "userHighlights": [
+        "Automatic patch bump after completed P0001 task."
+      ]
+    },
+    {
+      "version": "3.1.361",
+      "date": "2026-12-31",
+      "at": "2026-12-31T12:13:00+07:00",
+      "title": "Standardize shared ESLint config and HubBulkActionButton hints",
+      "bullets": [
+        "Add eslint.config.js using shared Tool/scripts/lib/hub-eslint-config.mjs, wire lint:src, and retain SSOT HubBulkActionButton hint cards across all 41 modal/rail actions."
+      ],
+      "kind": "improve",
+      "userTitle": "Standardize shared ESLint config and Hub Bulk Action Button hints",
+      "userSummary": "",
+      "userHighlights": [
+        "Add using shared , wire lint:src, and retain shared UI Hub Bulk Action Button hint cards across a…"
+      ]
+    },
+    {
+      "version": "3.1.360",
+      "date": "2026-12-31",
+      "at": "2026-12-31T12:10:00+07:00",
       "title": "Patch bump for completed agent task",
       "bullets": [
         "Automatic patch bump after completed P0001 task."
@@ -104,81 +179,6 @@
       "userSummary": "",
       "userHighlights": [
         "Persisted apps-versions-cache.json under data Root and returned stale snapshot immediately while…"
-      ]
-    },
-    {
-      "version": "3.1.343",
-      "date": "2026-12-22",
-      "at": "2026-12-22T18:54:00+07:00",
-      "title": "Switch 9Router probe to infi28.com with Promise.any and 30s TTL cache",
-      "bullets": [
-        "Replaced legacy 9router.infi.io.vn (HTTP 530) with canonical 9router.infi28.com (HTTP 200), probed :20128 and infi28.com in parallel via Promise.any, and added 30s TTL cache for nineRouterProbe and codexSxsInfo."
-      ],
-      "kind": "improve",
-      "userTitle": "Switch 9 Router probe to infi28.com with Promise.any and 30s TTL cache",
-      "userSummary": "",
-      "userHighlights": [
-        "Replaced legacy 9router.infi.io.vn with canonical 9router.infi28.com , probed :20128 and infi28.c…"
-      ]
-    },
-    {
-      "version": "3.1.342",
-      "date": "2026-12-22",
-      "at": "2026-12-22T17:16:00+07:00",
-      "title": "Migrate Codex SxS, Lock Chat Sync, Purge Devices, and 9Router to Apps",
-      "bullets": [
-        "Added 9router service row, Codex SxS counts, and proxy actions (Lock Chat Sync, Purge Stale Devices, Sync 9Router Health, Codex SxS) in P0001 Apps, hoisted codexSxsInfo/nineRouterProbe above rows array, and packaged synced desktop-host-kit.cjs."
-      ],
-      "kind": "improve",
-      "userTitle": "Migrate Codex Sx S, Lock Chat Sync, Purge Devices, and 9 Router to Apps",
-      "userSummary": "",
-      "userHighlights": [
-        "Added 9router service row, Codex Sx S counts, and proxy actions in P0001 Apps, hoisted codex Sxs…"
-      ]
-    },
-    {
-      "version": "3.1.341",
-      "date": "2026-12-22",
-      "at": "2026-12-22T14:44:00+07:00",
-      "title": "Enable suppressWhenHotPatchCurrent on HubStagedAsarChip",
-      "bullets": [
-        "Suppress redundant Restart pill on Desk Console header when hotPatchVersion already matches stagedVersion."
-      ],
-      "kind": "improve",
-      "userTitle": "Enable suppress When Hot Patch Current on Hub Staged Asar Chip",
-      "userSummary": "",
-      "userHighlights": [
-        "Suppress redundant Restart pill on Desk Console header when hot Patch Version already matches sta…"
-      ]
-    },
-    {
-      "version": "3.1.340",
-      "date": "2026-12-22",
-      "at": "2026-12-22T14:39:00+07:00",
-      "title": "Add in-place patchRow pre-hydration race test coverage",
-      "bullets": [
-        "Extend p0001-desk-mirror-store.test.ts to assert queued patchRow updates survive IDB hydrate() and sync RAM cache."
-      ],
-      "kind": "improve",
-      "userTitle": "Add in-place patch Row pre-hydration race test coverage",
-      "userSummary": "",
-      "userHighlights": [
-        "Extend to assert queued patch Row updates survive IDB hydrate and sync RAM cache."
-      ]
-    },
-    {
-      "version": "3.1.339",
-      "date": "2026-12-21",
-      "at": "2026-12-21T18:03:00+07:00",
-      "title": "Reconcile post-hydrate replay cache via SSOT helper and add mirror race test",
-      "bullets": [
-        "Use @tool-workspace/hub-sync-core reconcileHydratedMirrorRows across P0001 Jobs/Drives/Runners stores, register test:mirror, and verify pre-hydration race."
-      ],
-      "kind": "improve",
-      "userTitle": "Reconcile post-hydrate replay cache via shared UI helper and add mirr…",
-      "userSummary": "",
-      "userHighlights": [
-        "Use @tool-workspace hub-sync-core reconcile Hydrated Mirror Rows across P0001 Jobs Drives Runners…"
       ]
     }
   ]

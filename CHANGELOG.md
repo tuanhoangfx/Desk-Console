@@ -1,5 +1,341 @@
 # Changelog
 
+## 2026-12-31 - Patch bump for completed agent task
+
+- Version: `3.1.372`
+- Timestamp: 2026-12-31 14:55 (UTC+7)
+- Type: Patch
+- Status: Draft
+
+### Changes
+
+- Automatic patch bump after completed P0001 task.
+
+### Verification
+
+- pending
+
+---
+## 2026-12-31 - Fix IDB mock in mirror store test
+
+- Version: `3.1.371`
+- Timestamp: 2026-12-31 14:45 (UTC+7)
+- Type: Patch
+- Status: Verified
+
+### Changes
+
+- Add mode, delete, index.getAllKeys, and scheduleComplete in p0001-desk-mirror-store.test.ts
+
+### Verification
+
+- test:mirror 6/6 + lint:src 0 errors
+
+---
+## 2026-12-31 - Patch bump for completed agent task
+
+- Version: `3.1.370`
+- Timestamp: 2026-12-31 14:39 (UTC+7)
+- Type: Patch
+- Status: Draft
+
+### Changes
+
+- Automatic patch bump after completed P0001 task.
+
+### Verification
+
+- pending
+
+---
+## 2026-12-31 - Patch bump for completed agent task
+
+- Version: `3.1.369`
+- Timestamp: 2026-12-31 14:34 (UTC+7)
+- Type: Patch
+- Status: Draft
+
+### Changes
+
+- Automatic patch bump after completed P0001 task.
+
+### Verification
+
+- pending
+
+---
+## 2026-12-31 - Clean ESLint warnings and verify bulk popover smokes
+
+- Version: `3.1.368`
+- Timestamp: 2026-12-31 14:32 (UTC+7)
+- Type: Patch
+- Status: Verified
+
+### Changes
+
+- Clean 16 ESLint hygiene warnings across 9 P0001 files and extend smoke-runners-tasks + bulk-action popover smoke with fresh Hub JWT auth.
+
+### Verification
+
+- eslint src (0 errors, 54 warnings) + tsc exit 0 + host/chrome tests 90/90 + smoke-runners-tasks PASS + smoke-bulk-action-popovers-cdp PASS
+
+---
+## 2026-12-31 - Patch bump for completed agent task
+
+- Version: `3.1.367`
+- Timestamp: 2026-12-31 13:55 (UTC+7)
+- Type: Patch
+- Status: Draft
+
+### Changes
+
+- Automatic patch bump after completed P0001 task.
+
+### Verification
+
+- pending
+
+---
+## 2026-12-31 - Patch bump for completed agent task
+
+- Version: `3.1.366`
+- Timestamp: 2026-12-31 13:53 (UTC+7)
+- Type: Patch
+- Status: Draft
+
+### Changes
+
+- Automatic patch bump after completed P0001 task.
+
+### Verification
+
+- pending
+
+---
+## 2026-12-31 - Patch bump for completed agent task
+
+- Version: `3.1.365`
+- Timestamp: 2026-12-31 13:51 (UTC+7)
+- Type: Patch
+- Status: Draft
+
+### Changes
+
+- Automatic patch bump after completed P0001 task.
+
+### Verification
+
+- pending
+
+---
+## 2026-12-31 - Patch bump for completed agent task
+
+- Version: `3.1.364`
+- Timestamp: 2026-12-31 12:20 (UTC+7)
+- Type: Patch
+- Status: Draft
+
+### Changes
+
+- Automatic patch bump after completed P0001 task.
+
+### Verification
+
+- pending
+
+---
+## 2026-12-31 - Patch bump for completed agent task
+
+- Version: `3.1.363`
+- Timestamp: 2026-12-31 12:18 (UTC+7)
+- Type: Patch
+- Status: Draft
+
+### Changes
+
+- Automatic patch bump after completed P0001 task.
+
+### Verification
+
+- pending
+
+---
+## 2026-12-31 - Patch bump for completed agent task
+
+- Version: `3.1.362`
+- Timestamp: 2026-12-31 12:16 (UTC+7)
+- Type: Patch
+- Status: Draft
+
+### Changes
+
+- Automatic patch bump after completed P0001 task.
+
+### Verification
+
+- pending
+
+---
+## 2026-12-31 - Standardize shared ESLint config and HubBulkActionButton hints
+
+- Version: `3.1.361`
+- Timestamp: 2026-12-31 12:13 (UTC+7)
+- Type: Patch
+- Status: Verified
+
+### Changes
+
+- Add eslint.config.js using shared Tool/scripts/lib/hub-eslint-config.mjs, wire lint:src, and retain SSOT HubBulkActionButton hint cards across all 41 modal/rail actions.
+
+### Verification
+
+- pnpm run lint:src (0 errors), tsc --noEmit (0), hub-modal-chrome-gate (ok)
+
+---
+## 2026-12-31 - Patch bump for completed agent task
+
+- Version: `3.1.360`
+- Timestamp: 2026-12-31 12:10 (UTC+7)
+- Type: Patch
+- Status: Draft
+
+### Changes
+
+- Automatic patch bump after completed P0001 task.
+
+### Verification
+
+- pending
+
+---
+## 2026-12-31 - Patch bump for completed agent task
+
+- Version: `3.1.359`
+- Timestamp: 2026-12-31 12:06 (UTC+7)
+- Type: Patch
+- Status: Draft
+
+### Changes
+
+- Automatic patch bump after completed P0001 task.
+
+### Verification
+
+- pending
+
+---
+## 2026-12-31 - Patch bump for completed agent task
+
+- Version: `3.1.358`
+- Timestamp: 2026-12-31 06:27 (UTC+7)
+- Type: Patch
+- Status: Draft
+
+### Changes
+
+- Automatic patch bump after completed P0001 task.
+
+### Verification
+
+- pending
+
+---
+## 2026-12-31 - Patch bump for completed agent task
+
+- Version: `3.1.357`
+- Timestamp: 2026-12-31 06:25 (UTC+7)
+- Type: Patch
+- Status: Draft
+
+### Changes
+
+- Automatic patch bump after completed P0001 task.
+
+### Verification
+
+- pending
+
+---
+## 2026-12-31 - Patch bump for completed agent task
+
+- Version: `3.1.356`
+- Timestamp: 2026-12-31 06:23 (UTC+7)
+- Type: Patch
+- Status: Draft
+
+### Changes
+
+- Automatic patch bump after completed P0001 task.
+
+### Verification
+
+- pending
+
+---
+## 2026-12-31 - Patch bump for completed agent task
+
+- Version: `3.1.355`
+- Timestamp: 2026-12-31 06:22 (UTC+7)
+- Type: Patch
+- Status: Draft
+
+### Changes
+
+- Automatic patch bump after completed P0001 task.
+
+### Verification
+
+- pending
+
+---
+## 2026-12-31 - Patch bump for completed agent task
+
+- Version: `3.1.354`
+- Timestamp: 2026-12-31 06:21 (UTC+7)
+- Type: Patch
+- Status: Draft
+
+### Changes
+
+- Automatic patch bump after completed P0001 task.
+
+### Verification
+
+- pending
+
+---
+## 2026-12-31 - Patch bump for completed agent task
+
+- Version: `3.1.353`
+- Timestamp: 2026-12-31 06:19 (UTC+7)
+- Type: Patch
+- Status: Draft
+
+### Changes
+
+- Automatic patch bump after completed P0001 task.
+
+### Verification
+
+- pending
+
+---
+## 2026-12-31 - Patch bump for completed agent task
+
+- Version: `3.1.352`
+- Timestamp: 2026-12-31 06:18 (UTC+7)
+- Type: Patch
+- Status: Draft
+
+### Changes
+
+- Automatic patch bump after completed P0001 task.
+
+### Verification
+
+- pending
+
+---
 ## 2026-12-30 - Patch bump for completed agent task
 
 - Version: `3.1.351`

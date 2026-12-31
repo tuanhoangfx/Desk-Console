@@ -1,6 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
 import {
-  DIRECTORY_CELL_TRUNCATE,
   DirectoryTableBodyCell,
   formatHubTimestampCompact,
   HubDirectoryCopyText,

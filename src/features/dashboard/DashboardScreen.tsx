@@ -3,7 +3,6 @@ import {
   ArrowUpRight,
   CalendarClock,
   ClipboardList,
-  Cloud,
   Cpu,
   FolderKanban,
   HardDrive,
@@ -896,8 +895,8 @@ export function DashboardScreen({ tabActive = true }: { tabActive?: boolean }) {
         return ms >= b.startMs && ms <= b.endMs;
       }).length;
 
-      let leftVal = 0;
-      let rightVal = 0;
+      let leftVal: number;
+      let rightVal: number;
       if (metricMode === "sync-clips") {
         leftVal =
           jobsInBucket ||

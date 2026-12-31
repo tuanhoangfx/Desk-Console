@@ -53,6 +53,13 @@ export function DriveFolderSelect({ remoteName, folder, disabled, onUseFolder }:
           icon={<span className="inline-flex text-[13px] leading-none" aria-hidden>📂</span>}
           label="Use this folder"
           title="Sync this Drive folder"
+          hint={{
+            title: "Use This Folder",
+            titleGlyph: { emoji: "📂" },
+            description: "Bind this Google Drive folder path to the sync job.",
+            optionsLabel: "Folder",
+            lines: [{ label: "Path", detail: browsePath || "(Drive root)" }],
+          }}
           tone="sky"
           disabled={disabled || busy}
           onClick={() => onUseFolder(browsePath)}

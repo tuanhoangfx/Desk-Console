@@ -374,6 +374,13 @@ export function CronDetailModal({ row, busy = false, onRun, onToggleEnable, onUp
                       icon={<span className="inline-flex text-[13px] leading-none" aria-hidden>▶️</span>}
                       label="Run Now"
                       title="Trigger immediate execution of this cron task"
+                      hint={{
+                        title: "Run Now",
+                        titleGlyph: { emoji: "▶️" },
+                        description: "Trigger immediate one-off execution of this scheduled cron task.",
+                        optionsLabel: "Task",
+                        lines: [{ label: "Name", detail: row.name }],
+                      }}
                       tone="emerald"
                       disabled={busy || saving}
                       onClick={() => onRun(row.id)}
@@ -386,6 +393,15 @@ export function CronDetailModal({ row, busy = false, onRun, onToggleEnable, onUp
                           ? "Enable this scheduled cron task immediately"
                           : "Disable this scheduled cron task immediately"
                       }
+                      hint={{
+                        title: isDisabled ? "Enable Task" : "Disable Task",
+                        titleGlyph: { emoji: isDisabled ? "✅" : "⏻" },
+                        description: isDisabled
+                          ? "Enable this scheduled cron task immediately."
+                          : "Disable this scheduled cron task immediately.",
+                        optionsLabel: "Schedule",
+                        lines: [{ label: "Current", detail: isDisabled ? "Disabled" : "Enabled" }],
+                      }}
                       tone={isDisabled ? "emerald" : "rose"}
                       disabled={busy || saving}
                       onClick={() => onToggleEnable(row.id, isDisabled)}

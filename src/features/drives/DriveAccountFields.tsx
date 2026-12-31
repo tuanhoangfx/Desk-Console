@@ -110,6 +110,13 @@ export function DriveAccountNotice({
             icon={<span className="inline-flex text-[13px] leading-none" aria-hidden>🔑</span>}
             label="Sign in Drive"
             title="Sign in a Google Drive account now"
+            hint={{
+              title: "Sign in Drive",
+              titleGlyph: { emoji: "🔑" },
+              description: "Authenticate a Google Drive account via OAuth.",
+              optionsLabel: "Remote",
+              lines: [{ label: "Target", detail: name || "gdrive" }],
+            }}
             tone="indigo"
             onClick={() => setSignInOpen(true)}
           />
@@ -136,6 +143,13 @@ export function DriveAccountNotice({
             icon={<span className="inline-flex text-[13px] leading-none" aria-hidden>🔑</span>}
             label={`Sign in ${matched?.code || name}`}
             title={`Re-authenticate ${matched?.code || name} with Google`}
+            hint={{
+              title: "Re-authenticate Drive",
+              titleGlyph: { emoji: "🔑" },
+              description: `Re-authenticate ${matched?.code || name} with Google Drive OAuth.`,
+              optionsLabel: "Account",
+              lines: [{ label: "Drive", detail: matched?.code || name }],
+            }}
             tone="indigo"
             onClick={() => setSignInOpen(true)}
           />

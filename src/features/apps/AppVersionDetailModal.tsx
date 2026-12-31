@@ -524,6 +524,16 @@ export function AppVersionDetailModal({
                               ? "Close this Antigravity window first before patching ASAR"
                               : "Inject seamless glass backdrop, Cyber Horizon palette & live Sidebar Quota"
                           }
+                          hint={{
+                            title: isSxs ? (row.themePatched ? "Re-apply Mod" : "Apply Theme") : "Apply Closed SxS",
+                            titleGlyph: { emoji: "🎨" },
+                            description: "Patch Antigravity app.asar with glass backdrop, Cyber Horizon palette, and live Sidebar Quota.",
+                            optionsLabel: "State",
+                            lines: [
+                              { label: "Target", detail: isSxs ? `SxS v${row.version}` : "All closed SxS builds" },
+                              { label: "Condition", detail: isSxs && row.isRunning ? "Blocked while window is running" : "Ready (creates .agy-theme.bak)" },
+                            ],
+                          }}
                           tone="emerald"
                           variant="filled"
                           disabled={busy || Boolean(isSxs && row.isRunning)}
@@ -536,6 +546,16 @@ export function AppVersionDetailModal({
                             icon={<span className="inline-flex text-[13px] leading-none" aria-hidden>↩️</span>}
                             label={isSxs ? "Restore Stock" : "Restore All"}
                             title="Restore original unpatched app.asar from .agy-theme.bak"
+                            hint={{
+                              title: isSxs ? "Restore Stock" : "Restore All",
+                              titleGlyph: { emoji: "↩️" },
+                              description: "Restore original unpatched app.asar from the saved .agy-theme.bak backup.",
+                              optionsLabel: "Scope",
+                              lines: [
+                                { label: "Target", detail: isSxs ? `SxS v${row.version}` : "All patched SxS builds" },
+                                { label: "Backup", detail: ".agy-theme.bak" },
+                              ],
+                            }}
                             tone="amber"
                             variant="filled"
                             disabled={busy || Boolean(isSxs && row.isRunning)}
@@ -548,6 +568,16 @@ export function AppVersionDetailModal({
                           icon={<span className="inline-flex text-[13px] leading-none" aria-hidden>🎬</span>}
                           label="Probe Flow"
                           title="Probe live Google Flow / Veo 3 AI Credits via P0010 (:6012)"
+                          hint={{
+                            title: "Probe Flow",
+                            titleGlyph: { emoji: "🎬" },
+                            description: "Query live Google Flow / Veo 3 AI Credits quota via P0010 IDE Console (:6012).",
+                            optionsLabel: "Endpoint",
+                            lines: [
+                              { label: "Target", detail: row.boundEmail || "Bound account / active build" },
+                              { label: "Service", detail: "P0010 :6012 live quota probe" },
+                            ],
+                          }}
                           tone="sky"
                           variant="filled"
                           disabled={busy}
@@ -563,6 +593,16 @@ export function AppVersionDetailModal({
                             icon={<span className="inline-flex text-[13px] leading-none" aria-hidden>🌌</span>}
                             label="Reset Cyber Horizon"
                             title="Reset global Theme Mod defaults to lightweight Cyber Horizon + Live Quota"
+                            hint={{
+                              title: "Reset Cyber Horizon",
+                              titleGlyph: { emoji: "🌌" },
+                              description: "Restore default Cyber Horizon palette, translucent panel opacities, and live Quota pill.",
+                              optionsLabel: "Defaults",
+                              lines: [
+                                { label: "Preset", detail: "cyber-horizon · cyan-indigo" },
+                                { label: "Panels", detail: "Sidebar 0.42 · Panel 0.72 · Quota 0.56" },
+                              ],
+                            }}
                             tone="sky"
                             variant="filled"
                             disabled={busy}
@@ -661,6 +701,16 @@ export function AppVersionDetailModal({
                           icon={<span className="inline-flex text-[13px] leading-none" aria-hidden>🔄</span>}
                           label={row.outdated ? `Upgrade to v${row.latestVersion || "Latest"}` : "Verify & Repair Instance"}
                           title="Sync this Zalo Desktop directory from the newest verified local build"
+                          hint={{
+                            title: row.outdated ? `Upgrade to v${row.latestVersion || "Latest"}` : "Verify & Repair Instance",
+                            titleGlyph: { emoji: "🔄" },
+                            description: "Sync this Zalo Desktop instance directory from the latest verified local build.",
+                            optionsLabel: "Options",
+                            lines: [
+                              { label: "Instance", detail: row.name },
+                              { label: "Action", detail: "Stop if running, sync binary, prune old files" },
+                            ],
+                          }}
                           tone={row.outdated ? "amber" : "emerald"}
                           variant="filled"
                           disabled={busy}
@@ -677,6 +727,16 @@ export function AppVersionDetailModal({
                           icon={<span className="inline-flex text-[13px] leading-none" aria-hidden>🖥️</span>}
                           label={row.isRunning ? "Relaunch Zalo" : "Launch Zalo"}
                           title={`Launch ${row.name} via ${row.winUser || "current user"}`}
+                          hint={{
+                            title: row.isRunning ? "Relaunch Zalo" : "Launch Zalo",
+                            titleGlyph: { emoji: "🖥️" },
+                            description: `Start or restart ${row.name} under its isolated Windows user context.`,
+                            optionsLabel: "Context",
+                            lines: [
+                              { label: "Instance", detail: row.name },
+                              { label: "Win User", detail: row.winUser || "Current user" },
+                            ],
+                          }}
                           tone="indigo"
                           variant="filled"
                           disabled={busy}
@@ -687,6 +747,16 @@ export function AppVersionDetailModal({
                             icon={<span className="inline-flex text-[13px] leading-none" aria-hidden>⏹️</span>}
                             label="Stop Zalo"
                             title={`Stop ${row.name}`}
+                            hint={{
+                              title: "Stop Zalo",
+                              titleGlyph: { emoji: "⏹️" },
+                              description: `Gracefully terminate the running ${row.name} process.`,
+                              optionsLabel: "Target",
+                              lines: [
+                                { label: "Instance", detail: row.name },
+                                { label: "State", detail: "Running -> Stopped" },
+                              ],
+                            }}
                             tone="rose"
                             variant="filled"
                             disabled={busy}
@@ -701,6 +771,16 @@ export function AppVersionDetailModal({
                               : "Clean Cache"
                           }
                           title="Safely delete Chromium Cache / GPUCache / Code Cache / DawnCache (preserves chat DB & sessions)"
+                          hint={{
+                            title: "Clean Cache",
+                            titleGlyph: { emoji: "🧹" },
+                            description: "Delete temporary Chromium GPUCache, Code Cache, and DawnCache directories safely.",
+                            optionsLabel: "Safety",
+                            lines: [
+                              { label: "Preserved", detail: "Chat database & active login sessions" },
+                              { label: "Reclaimable", detail: row.zaloDataCacheLabel || "Temporary caches" },
+                            ],
+                          }}
                           tone="sky"
                           variant="filled"
                           disabled={busy}
@@ -721,6 +801,16 @@ export function AppVersionDetailModal({
                                   ? `Safely copy ${row.winUser} ZaloData/media to D: via /savecred and replace with an NTFS Directory Junction`
                                   : "Safely copy ZaloData/media to D: and replace with an NTFS Directory Junction"
                             }
+                            hint={{
+                              title: "Offload Media -> D:",
+                              titleGlyph: { emoji: "💾" },
+                              description: "Move ZaloData/media to drive D: and replace with an NTFS Directory Junction.",
+                              optionsLabel: "Safety",
+                              lines: [
+                                { label: "Method", detail: row.savecredCommand ? "/savecred elevation + junction" : "Direct NTFS junction" },
+                                { label: "Condition", detail: row.isRunning ? "Stop Zalo first" : "Ready to offload" },
+                              ],
+                            }}
                             tone="amber"
                             variant="filled"
                             disabled={busy || row.isRunning}
@@ -742,6 +832,16 @@ export function AppVersionDetailModal({
                                   ? `Safely copy ${row.winUser} ZaloData/Database to D: via /savecred and replace with an NTFS Directory Junction`
                                   : "Safely copy ZaloData/Database to D: and replace with an NTFS Directory Junction"
                             }
+                            hint={{
+                              title: "Offload DB -> D:",
+                              titleGlyph: { emoji: "🗄️" },
+                              description: "Move ZaloData/Database to drive D: and replace with an NTFS Directory Junction.",
+                              optionsLabel: "Safety",
+                              lines: [
+                                { label: "Method", detail: row.savecredCommand ? "/savecred elevation + junction" : "Direct NTFS junction" },
+                                { label: "Condition", detail: row.isRunning ? "Stop Zalo first" : "Ready to offload" },
+                              ],
+                            }}
                             tone="amber"
                             variant="filled"
                             disabled={busy || row.isRunning}
@@ -752,6 +852,16 @@ export function AppVersionDetailModal({
                           icon={<span className="inline-flex text-[13px] leading-none" aria-hidden>🔗</span>}
                           label="Repair Shortcuts"
                           title={`Create or repair Start Menu & Desktop shortcuts for ${row.name}`}
+                          hint={{
+                            title: "Repair Shortcuts",
+                            titleGlyph: { emoji: "🔗" },
+                            description: `Recreate Start Menu and Desktop shortcuts pointing to ${row.name}.`,
+                            optionsLabel: "Targets",
+                            lines: [
+                              { label: "Locations", detail: "Start Menu & Desktop (.lnk)" },
+                              { label: "Instance", detail: row.name },
+                            ],
+                          }}
                           tone="sky"
                           variant="filled"
                           disabled={busy}
@@ -786,6 +896,16 @@ export function AppVersionDetailModal({
                           icon={<span className="inline-flex text-[13px] leading-none" aria-hidden>🛡️</span>}
                           label="Pin Updates OFF & Purge"
                           title="Pin auto-updates OFF and purge staged pending installers"
+                          hint={{
+                            title: "Pin Updates OFF & Purge",
+                            titleGlyph: { emoji: "🛡️" },
+                            description: "Disable automatic IDE updates, delete staged installers, and lock updater ACL.",
+                            optionsLabel: "Actions",
+                            lines: [
+                              { label: "Update Config", detail: "Pin update.mode = none" },
+                              { label: "Pending Folder", detail: "Purge installers + hard-lock ACL" },
+                            ],
+                          }}
                           tone="emerald"
                           variant="filled"
                           disabled={busy}
@@ -802,6 +922,16 @@ export function AppVersionDetailModal({
                           icon={<span className="inline-flex text-[13px] leading-none" aria-hidden>🔓</span>}
                           label="Allow Updates"
                           title="Re-enable automatic IDE updates and unlock pending ACL"
+                          hint={{
+                            title: "Allow Updates",
+                            titleGlyph: { emoji: "🔓" },
+                            description: "Unpin update restrictions and restore write ACL permissions on the updater folder.",
+                            optionsLabel: "Effect",
+                            lines: [
+                              { label: "Update Config", detail: "Re-enable automatic updates" },
+                              { label: "Updater ACL", detail: "Unlock write access" },
+                            ],
+                          }}
                           tone="amber"
                           variant="filled"
                           disabled={busy}
@@ -826,6 +956,16 @@ export function AppVersionDetailModal({
                                     : "Silent Upgrade from Vault"
                               }
                               title="Snapshot Cursor state, run silent Inno Setup upgrade when Cursor is closed, and keep updates pinned OFF"
+                              hint={{
+                                title: row.latestVersion && row.outdated ? `Upgrade to v${row.latestVersion}` : "Silent Upgrade from Vault",
+                                titleGlyph: { emoji: "🚀" },
+                                description: "Snapshot Cursor state, execute silent Inno Setup installer when idle, and keep updates pinned.",
+                                optionsLabel: "Flow",
+                                lines: [
+                                  { label: "Target", detail: row.latestVersion ? `v${row.latestVersion}` : "Latest vaulted build" },
+                                  { label: "Condition", detail: row.isRunning ? "Close Cursor first" : "Idle — ready to upgrade" },
+                                ],
+                              }}
                               tone={row.outdated ? "sky" : "indigo"}
                               variant="filled"
                               disabled={busy || Boolean(row.isRunning)}
@@ -845,6 +985,16 @@ export function AppVersionDetailModal({
                                   : "Auto-Upgrade When Idle: OFF"
                               }
                               title="Toggle 6h Vault Cron idle silent upgrade for Cursor Desktop"
+                              hint={{
+                                title: "Auto-Upgrade When Idle",
+                                titleGlyph: { emoji: autoUpgradeCursorWhenIdle ? "🟢" : "⏸️" },
+                                description: "Toggle the 6-hour background vault cron that silently upgrades Cursor when closed.",
+                                optionsLabel: "State",
+                                lines: [
+                                  { label: "Current", detail: autoUpgradeCursorWhenIdle ? "Enabled (every 6h)" : "Paused" },
+                                  { label: "Safety", detail: "Runs only when no Cursor window is active" },
+                                ],
+                              }}
                               tone={autoUpgradeCursorWhenIdle ? "emerald" : "neutral"}
                               variant="filled"
                               disabled={busy}
@@ -861,6 +1011,16 @@ export function AppVersionDetailModal({
                             icon={<span className="inline-flex text-[13px] leading-none" aria-hidden>{row.aclLocked ? "🔓" : "🔒"}</span>}
                             label={row.aclLocked ? "Unlock Updater ACL" : "Hard-Lock Updater ACL"}
                             title={row.aclLocked ? "Restore write ACL on pending updater folder" : "Deny write ACL on pending updater folder"}
+                            hint={{
+                              title: row.aclLocked ? "Unlock Updater ACL" : "Hard-Lock Updater ACL",
+                              titleGlyph: { emoji: row.aclLocked ? "🔓" : "🔒" },
+                              description: "Toggle NTFS write permissions on Antigravity's pending updater directory.",
+                              optionsLabel: "Permission",
+                              lines: [
+                                { label: "Current", detail: row.aclLocked ? "Hard-locked (write denied)" : "Unlocked (write allowed)" },
+                                { label: "Next", detail: row.aclLocked ? "Restore write ACL" : "Deny write ACL" },
+                              ],
+                            }}
                             tone={row.aclLocked ? "neutral" : "rose"}
                             variant="filled"
                             disabled={busy}
@@ -922,6 +1082,16 @@ export function AppVersionDetailModal({
                                       : `Upgrade ${isCodex ? "Codex" : "Claude"} CLI (WinGet)`
                                 }
                                 title={`Install or upgrade ${isCodex ? "OpenAI Codex" : "Anthropic Claude Code"} CLI via WinGet when idle and sync tarball vault`}
+                                hint={{
+                                  title: `${row.version ? "Upgrade" : "Install"} ${isCodex ? "Codex" : "Claude"} CLI`,
+                                  titleGlyph: { emoji: "⚡" },
+                                  description: `Install or upgrade ${isCodex ? "OpenAI Codex" : "Anthropic Claude Code"} CLI via WinGet when idle and archive tarball.`,
+                                  optionsLabel: "Package",
+                                  lines: [
+                                    { label: "Installed", detail: row.version ? `v${row.version}` : "Not installed" },
+                                    { label: "Latest", detail: row.latestVersion ? `v${row.latestVersion}` : "Check WinGet" },
+                                  ],
+                                }}
                                 tone={row.outdated || !row.version ? "amber" : "emerald"}
                                 variant="filled"
                                 disabled={busy || Boolean(row.isRunning)}
@@ -936,6 +1106,16 @@ export function AppVersionDetailModal({
                               icon={<span className="inline-flex text-[13px] leading-none" aria-hidden>🛡️</span>}
                               label={busyAction === "verify-vault-checksums" ? "Verifying..." : "Verify SHA-256"}
                               title="Verify SHA-256 integrity of all vaulted installers and CLI tarballs against manifest.json"
+                              hint={{
+                                title: "Verify SHA-256",
+                                titleGlyph: { emoji: "🛡️" },
+                                description: "Hash all vaulted installers and CLI tarballs and compare against manifest.json.",
+                                optionsLabel: "Scope",
+                                lines: [
+                                  { label: "Source", detail: ".tools/ide-installers/manifest.json" },
+                                  { label: "Action", detail: "Full SHA-256 checksum verification" },
+                                ],
+                              }}
                               tone="sky"
                               variant="filled"
                               disabled={busy}
@@ -949,6 +1129,16 @@ export function AppVersionDetailModal({
                                   : "Sync Drive Vault"
                               }
                               title="Run JB0006 mirror-local upload to gdrive:IDE-Installers-Vault now"
+                              hint={{
+                                title: "Sync Drive Vault",
+                                titleGlyph: { emoji: "☁️" },
+                                description: "Trigger JB0006 mirror-local sync from local vault to gdrive:IDE-Installers-Vault.",
+                                optionsLabel: "Job",
+                                lines: [
+                                  { label: "Runner", detail: "JB0006 (mirror-local)" },
+                                  { label: "Remote", detail: "gdrive:IDE-Installers-Vault" },
+                                ],
+                              }}
                               tone="indigo"
                               variant="filled"
                               disabled={busy || !driveVaultSync?.jobId || driveVaultSync.status === "running"}
@@ -1002,6 +1192,16 @@ export function AppVersionDetailModal({
                               icon={<span className="inline-flex text-[13px] leading-none" aria-hidden>📥</span>}
                               label={busyAction === `fetch:${selectedReleaseVer}` ? "Downloading..." : "Fetch Release"}
                               title={`Download selected ${row.product} release into .tools/ide-installers`}
+                              hint={{
+                                title: "Fetch Release",
+                                titleGlyph: { emoji: "📥" },
+                                description: `Download the selected ${row.product} installer package into .tools/ide-installers.`,
+                                optionsLabel: "Selection",
+                                lines: [
+                                  { label: "Version", detail: selectedReleaseVer || "Pick release first" },
+                                  { label: "Vault", detail: `.tools/ide-installers/${row.product}` },
+                                ],
+                              }}
                               tone="emerald"
                               variant="filled"
                               disabled={busy || !selectedReleaseVer}
@@ -1018,6 +1218,16 @@ export function AppVersionDetailModal({
                                   icon={<span className="inline-flex text-[13px] leading-none" aria-hidden>📥</span>}
                                   label={busyAction === "fetch-all-releases" ? "Archiving..." : "Archive All Public"}
                                   title="Archive all public Antigravity releases from GCS into installer vault and add latest builds to Start Menu & Tiles"
+                                  hint={{
+                                    title: "Archive All Public",
+                                    titleGlyph: { emoji: "📥" },
+                                    description: "Download all public Antigravity GCS releases into the vault and unpack the 3 newest builds.",
+                                    optionsLabel: "Pipeline",
+                                    lines: [
+                                      { label: "Source", detail: "Public GCS release feed" },
+                                      { label: "Unpack", detail: "Top 3 builds + Start Menu pins" },
+                                    ],
+                                  }}
                                   tone="indigo"
                                   variant="filled"
                                   disabled={busy}
@@ -1027,6 +1237,16 @@ export function AppVersionDetailModal({
                                   icon={<span className="inline-flex text-[13px] leading-none" aria-hidden>🚀</span>}
                                   label={busyAction === "sync-start-menu-latest" ? "Adding..." : "Start Menu Latest"}
                                   title="Unpack latest archived Antigravity builds and pin them to Windows Start Menu & Start Tiles"
+                                  hint={{
+                                    title: "Start Menu Latest",
+                                    titleGlyph: { emoji: "🚀" },
+                                    description: "Extract the 3 latest archived Antigravity builds as SxS instances and pin Start Menu shortcuts.",
+                                    optionsLabel: "Output",
+                                    lines: [
+                                      { label: "Count", detail: "Latest 3 SxS builds" },
+                                      { label: "Shortcuts", detail: "Start Menu + Start Tiles" },
+                                    ],
+                                  }}
                                   tone="sky"
                                   variant="filled"
                                   disabled={busy}
@@ -1065,6 +1285,16 @@ export function AppVersionDetailModal({
                                     icon={<span className="inline-flex text-[13px] leading-none" aria-hidden>🖥️</span>}
                                     label={`Run v${item.version}`}
                                     title={`Extract or launch isolated Antigravity v${item.version}`}
+                                    hint={{
+                                      title: `Run v${item.version}`,
+                                      titleGlyph: { emoji: "🖥️" },
+                                      description: `Unpack if needed and launch isolated SxS Antigravity v${item.version}.`,
+                                      optionsLabel: "Mode",
+                                      lines: [
+                                        { label: "Version", detail: `v${item.version}` },
+                                        { label: "Isolation", detail: "Side-by-side profile & storage" },
+                                      ],
+                                    }}
                                     tone="indigo"
                                     variant="filled"
                                     disabled={busy}
@@ -1076,6 +1306,16 @@ export function AppVersionDetailModal({
                                     icon={<span className="inline-flex text-[13px] leading-none" aria-hidden>📦</span>}
                                     label={row.version === item.version ? "Reinstall" : "Install"}
                                     title={`Snapshot current state and launch ${row.product} v${item.version} setup`}
+                                    hint={{
+                                      title: row.version === item.version ? "Reinstall" : "Install",
+                                      titleGlyph: { emoji: "📦" },
+                                      description: `Take a pre-install state snapshot and run ${row.product} v${item.version} setup.`,
+                                      optionsLabel: "Safety",
+                                      lines: [
+                                        { label: "Target", detail: `v${item.version}` },
+                                        { label: "Pre-step", detail: "Automatic globalStorage snapshot" },
+                                      ],
+                                    }}
                                     tone="amber"
                                     variant="filled"
                                     disabled={busy}
@@ -1091,6 +1331,16 @@ export function AppVersionDetailModal({
                                     icon={<span className="inline-flex text-[13px] leading-none" aria-hidden>⚡</span>}
                                     label="Upgrade CLI"
                                     title={`Upgrade ${isCodex ? "OpenAI Codex" : "Anthropic Claude Code"} CLI via WinGet when idle`}
+                                    hint={{
+                                      title: "Upgrade CLI",
+                                      titleGlyph: { emoji: "⚡" },
+                                      description: `Upgrade ${isCodex ? "OpenAI Codex" : "Anthropic Claude Code"} CLI via WinGet when no session is active.`,
+                                      optionsLabel: "Condition",
+                                      lines: [
+                                        { label: "State", detail: row.isRunning ? "Blocked while running" : "Ready for upgrade" },
+                                        { label: "Manager", detail: "WinGet" },
+                                      ],
+                                    }}
                                     tone="emerald"
                                     variant="filled"
                                     disabled={busy || Boolean(row.isRunning)}
@@ -1141,6 +1391,18 @@ export function AppVersionDetailModal({
                           icon={<span className="inline-flex text-[13px] leading-none" aria-hidden>🖥️</span>}
                           label={row.isRunning ? `Focus SxS v${row.version}` : `Launch SxS v${row.version}`}
                           title={row.isRunning ? `Focus SxS v${row.version}` : `Launch SxS v${row.version}`}
+                          hint={{
+                            title: row.isRunning ? `Focus SxS v${row.version}` : `Launch SxS v${row.version}`,
+                            titleGlyph: { emoji: "🖥️" },
+                            description: row.isRunning
+                              ? `Bring the running SxS Antigravity v${row.version} window to the foreground.`
+                              : `Launch isolated SxS Antigravity v${row.version} using its side-by-side home folder.`,
+                            optionsLabel: "Runtime",
+                            lines: [
+                              { label: "Version", detail: `v${row.version}` },
+                              { label: "Status", detail: row.isRunning ? "Running" : "Stopped" },
+                            ],
+                          }}
                           tone="indigo"
                           variant="filled"
                           disabled={busy}
@@ -1151,6 +1413,16 @@ export function AppVersionDetailModal({
                             icon={<span className="inline-flex text-[13px] leading-none" aria-hidden>🔄</span>}
                             label="Relaunch"
                             title={`Restart SxS Antigravity v${row.version}`}
+                            hint={{
+                              title: "Relaunch",
+                              titleGlyph: { emoji: "🔄" },
+                              description: `Terminate and relaunch the active SxS Antigravity v${row.version} instance.`,
+                              optionsLabel: "Target",
+                              lines: [
+                                { label: "Version", detail: `v${row.version}` },
+                                { label: "Mode", detail: "Restart process cleanly" },
+                              ],
+                            }}
                             tone="amber"
                             variant="filled"
                             disabled={busy}
@@ -1161,6 +1433,16 @@ export function AppVersionDetailModal({
                           icon={<span className="inline-flex text-[13px] leading-none" aria-hidden>🔗</span>}
                           label="Create / Refresh .lnk Shortcuts"
                           title="Create Desktop and Start Menu .lnk shortcuts for this SxS build"
+                          hint={{
+                            title: "Create / Refresh .lnk Shortcuts",
+                            titleGlyph: { emoji: "🔗" },
+                            description: "Write Desktop and Start Menu .lnk shortcuts pointing to this SxS Antigravity build.",
+                            optionsLabel: "Outputs",
+                            lines: [
+                              { label: "Targets", detail: "Desktop + Start Menu" },
+                              { label: "Build", detail: `SxS v${row.version}` },
+                            ],
+                          }}
                           tone="neutral"
                           variant="filled"
                           disabled={busy}
@@ -1189,6 +1471,16 @@ export function AppVersionDetailModal({
                           icon={<span className="inline-flex text-[13px] leading-none" aria-hidden>📸</span>}
                           label="Snapshot Now"
                           title={`Capture backup snapshot of ${row.product} globalStorage`}
+                          hint={{
+                            title: "Snapshot Now",
+                            titleGlyph: { emoji: "📸" },
+                            description: `Create an immediate point-in-time archive of ${row.product} globalStorage.`,
+                            optionsLabel: "Scope",
+                            lines: [
+                              { label: "Product", detail: row.product },
+                              { label: "Reason", detail: "Manual checkpoint" },
+                            ],
+                          }}
                           tone="sky"
                           variant="filled"
                           disabled={busy}
@@ -1211,6 +1503,16 @@ export function AppVersionDetailModal({
                                 icon={<span className="inline-flex text-[13px] leading-none" aria-hidden>♻️</span>}
                                 label="Restore"
                                 title={`Restore snapshot ${snap.id}`}
+                                hint={{
+                                  title: "Restore Snapshot",
+                                  titleGlyph: { emoji: "♻️" },
+                                  description: `Restore ${row.product} globalStorage state from snapshot ${snap.id}.`,
+                                  optionsLabel: "Snapshot",
+                                  lines: [
+                                    { label: "ID", detail: snap.id },
+                                    { label: "Reason", detail: snap.reason },
+                                  ],
+                                }}
                                 tone="amber"
                                 variant="filled"
                                 disabled={busy}
@@ -1244,6 +1546,16 @@ export function AppVersionDetailModal({
                           icon={<span className="inline-flex text-[13px] leading-none" aria-hidden>🔄</span>}
                           label="Sync VSIX Vault"
                           title="Scan and archive installed IDE VSIX extensions"
+                          hint={{
+                            title: "Sync VSIX Vault",
+                            titleGlyph: { emoji: "🔄" },
+                            description: "Scan installed IDE extensions and copy offline .vsix packages into the vault.",
+                            optionsLabel: "Folder",
+                            lines: [
+                              { label: "Destination", detail: ".tools/ide-installers/extensions" },
+                              { label: "Count", detail: `${vsixExtensions.length} vaulted VSIX` },
+                            ],
+                          }}
                           tone="sky"
                           variant="filled"
                           disabled={busy}
@@ -1266,6 +1578,16 @@ export function AppVersionDetailModal({
                                 icon={<span className="inline-flex text-[13px] leading-none" aria-hidden>📦</span>}
                                 label="Install VSIX"
                                 title={`Install ${ext.id} v${ext.version} into ${row.product}`}
+                                hint={{
+                                  title: "Install VSIX",
+                                  titleGlyph: { emoji: "📦" },
+                                  description: `Install offline package ${ext.id} v${ext.version} into ${row.product}.`,
+                                  optionsLabel: "Extension",
+                                  lines: [
+                                    { label: "ID", detail: ext.id },
+                                    { label: "Version", detail: `v${ext.version}` },
+                                  ],
+                                }}
                                 tone="emerald"
                                 variant="filled"
                                 disabled={busy}

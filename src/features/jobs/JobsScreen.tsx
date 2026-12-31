@@ -307,7 +307,6 @@ export function JobsScreen() {
     const ids = selectedRows.map((j) => j.id);
     if (!ids.length) return;
     for (const id of ids) {
-      // eslint-disable-next-line no-await-in-loop
       await runOne(id, action, { skipReload: true });
     }
     await reload();
@@ -318,7 +317,6 @@ export function JobsScreen() {
     setBusyId(selectedRows[0]!.id);
     try {
       for (const job of selectedRows) {
-        // eslint-disable-next-line no-await-in-loop
         await updateJob(job.id, patch, { remote: job.remote });
       }
       await reload();
@@ -334,7 +332,6 @@ export function JobsScreen() {
     setBusyId(selectedRows[0]!.id);
     try {
       for (const job of selectedRows) {
-        // eslint-disable-next-line no-await-in-loop
         await cleanJobExcludedOnDrive(job.id);
       }
       await reload();
@@ -465,7 +462,7 @@ export function JobsScreen() {
           setInitialSyncFolder("");
         }}
         onCreate={async (draft) => {
-          const { job } = await createJob(draft);
+          await createJob(draft);
           setInitialSyncFolder("");
           await reload();
         }}
