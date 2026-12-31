@@ -40,3 +40,4 @@ host/oauth-client.runtime.json
 
 # SSOT binary & build artifact guards
 dist-deploy-*.tgz
+.vite-active-lease.txt

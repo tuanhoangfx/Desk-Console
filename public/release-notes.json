@@ -1,6 +1,51 @@
 {
-  "generatedAt": "2026-12-31T07:45:31.605Z",
+  "generatedAt": "2026-12-31T08:17:11.507Z",
   "entries": [
+    {
+      "version": "3.1.379",
+      "date": "2026-12-31",
+      "at": "2026-12-31T15:17:00+07:00",
+      "title": "Patch bump for completed agent task",
+      "bullets": [
+        "Automatic patch bump after completed P0001 task."
+      ],
+      "kind": "improve",
+      "userTitle": "Patch bump for completed agent task",
+      "userSummary": "",
+      "userHighlights": [
+        "Automatic patch bump after completed P0001 task."
+      ]
+    },
+    {
+      "version": "3.1.378",
+      "date": "2026-12-31",
+      "at": "2026-12-31T15:13:00+07:00",
+      "title": "Use shared hub-sync-core testing IDB helper",
+      "bullets": [
+        "Replace local IDB/Storage test mocks in p0001-desk-mirror-store.test.ts with @tool-workspace/hub-sync-core/testing"
+      ],
+      "kind": "improve",
+      "userTitle": "Use shared hub-sync-core testing IDB helper",
+      "userSummary": "",
+      "userHighlights": [
+        "Replace local IDB Storage test mocks in with @tool-workspace hub-sync-core testing"
+      ]
+    },
+    {
+      "version": "3.1.377",
+      "date": "2026-12-31",
+      "at": "2026-12-31T15:12:00+07:00",
+      "title": "Patch bump for completed agent task",
+      "bullets": [
+        "Automatic patch bump after completed P0001 task."
+      ],
+      "kind": "improve",
+      "userTitle": "Patch bump for completed agent task",
+      "userSummary": "",
+      "userHighlights": [
+        "Automatic patch bump after completed P0001 task."
+      ]
+    },
     {
       "version": "3.1.371",
       "date": "2026-12-31",
@@ -134,51 +179,6 @@
       "userSummary": "",
       "userHighlights": [
         "Automated Stealth DPAPI restore drill in surfaced on existing Pc Backup Status Panel drill badge,…"
-      ]
-    },
-    {
-      "version": "3.1.346",
-      "date": "2026-12-23",
-      "at": "2026-12-23T19:28:00+07:00",
-      "title": "Display stealthColdSlots telemetry and cross-machine DPAPI restore",
-      "bullets": [
-        "Surfaced stealthColdSlotsCount and Drive/Lenovo Cold Keys sync badges in PcBackupStatusPanel, and added wrappedMasterKeyB64 DPAPI rehydration in restore-workstation-pc.mjs with unit tests."
-      ],
-      "kind": "improve",
-      "userTitle": "Display stealth Cold Slots telemetry and cross-machine DPAPI restore",
-      "userSummary": "",
-      "userHighlights": [
-        "Surfaced stealth Cold Slots Count and Drive Lenovo Cold Keys sync badges in Pc Backup Status Pane…"
-      ]
-    },
-    {
-      "version": "3.1.345",
-      "date": "2026-12-22",
-      "at": "2026-12-22T19:20:00+07:00",
-      "title": "Serve disk SWR cache before loading inspector module",
-      "bullets": [
-        "Moved loadAppsSnapshotFromDiskOnce() ahead of loadInspectorModule() in getManagedAppsSnapshot, cutting fresh-process cold latency from 2844ms to 32ms (RAM warm 2ms)."
-      ],
-      "kind": "improve",
-      "userTitle": "Serve disk SWR cache before loading inspector module",
-      "userSummary": "",
-      "userHighlights": [
-        "Moved load Apps Snapshot From Disk Once ahead of load Inspector Module in get Managed Apps Snapsh…"
-      ]
-    },
-    {
-      "version": "3.1.344",
-      "date": "2026-12-22",
-      "at": "2026-12-22T19:18:00+07:00",
-      "title": "Add SWR disk cache to GET /api/apps/versions",
-      "bullets": [
-        "Persisted apps-versions-cache.json under dataRoot() and returned stale snapshot immediately while refreshing in background via singleflight, cutting repeat and post-restart latency under 1s."
-      ],
-      "kind": "improve",
-      "userTitle": "Add SWR disk cache to GET api apps versions",
-      "userSummary": "",
-      "userHighlights": [
-        "Persisted apps-versions-cache.json under data Root and returned stale snapshot immediately while…"
       ]
     }
   ]

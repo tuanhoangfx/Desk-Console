@@ -2,6 +2,118 @@
 
 ## 2026-12-31 - Patch bump for completed agent task
 
+- Version: `3.1.379`
+- Timestamp: 2026-12-31 15:17 (UTC+7)
+- Type: Patch
+- Status: Draft
+
+### Changes
+
+- Automatic patch bump after completed P0001 task.
+
+### Verification
+
+- pending
+
+---
+## 2026-12-31 - Use shared hub-sync-core testing IDB helper
+
+- Version: `3.1.378`
+- Timestamp: 2026-12-31 15:13 (UTC+7)
+- Type: Patch
+- Status: Verified
+
+### Changes
+
+- Replace local IDB/Storage test mocks in p0001-desk-mirror-store.test.ts with @tool-workspace/hub-sync-core/testing
+
+### Verification
+
+- test:mirror 6/6
+
+---
+## 2026-12-31 - Patch bump for completed agent task
+
+- Version: `3.1.377`
+- Timestamp: 2026-12-31 15:12 (UTC+7)
+- Type: Patch
+- Status: Draft
+
+### Changes
+
+- Automatic patch bump after completed P0001 task.
+
+### Verification
+
+- pending
+
+---
+## 2026-12-31 - Patch bump for completed agent task
+
+- Version: `3.1.376`
+- Timestamp: 2026-12-31 15:06 (UTC+7)
+- Type: Patch
+- Status: Draft
+
+### Changes
+
+- Automatic patch bump after completed P0001 task.
+
+### Verification
+
+- pending
+
+---
+## 2026-12-31 - Patch bump for completed agent task
+
+- Version: `3.1.375`
+- Timestamp: 2026-12-31 15:03 (UTC+7)
+- Type: Patch
+- Status: Draft
+
+### Changes
+
+- Automatic patch bump after completed P0001 task.
+
+### Verification
+
+- pending
+
+---
+## 2026-12-31 - Patch bump for completed agent task
+
+- Version: `3.1.374`
+- Timestamp: 2026-12-31 15:02 (UTC+7)
+- Type: Patch
+- Status: Draft
+
+### Changes
+
+- Automatic patch bump after completed P0001 task.
+
+### Verification
+
+- pending
+
+---
+## 2026-12-31 - Patch bump for completed agent task
+
+- Version: `3.1.373`
+- Timestamp: 2026-12-31 15:00 (UTC+7)
+- Type: Patch
+- Status: Draft
+
+### Changes
+
+- Automatic patch bump after completed P0001 task.
+
+### Verification
+
+- pending
+
+---
+## 2026-12-31 - Patch bump for completed agent task
+
 - Version: `3.1.372`
 - Timestamp: 2026-12-31 14:55 (UTC+7)
 - Type: Patch
